@@ -1,0 +1,20 @@
+# ملفات بايثون والذكاء الاصطناعي المؤقتة
+__pycache__/
+*.pyc
+venv/
+.env
+
+# ملفات الداتا ست الضخمة والنماذج المؤقتة
+datasets/
+*.zip
+
+# ملفات بناء الأندرويد المؤقتة
+mobile-app/.gradle/
+mobile-app/build/
+mobile-app/app/build/
+*.iml
+local.properties
+
+# ملفات النظام
+.DS_Store
+Thumbs.db
