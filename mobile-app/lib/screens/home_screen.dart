@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/triage_result.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import 'assessment_screen.dart';
 
 /// CrisisTriage-AI ana kabuk ekranı (Ana Sayfa + Alt Gezinme Çubuğu).
 class HomeScreen extends StatefulWidget {
@@ -64,6 +65,10 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _handleAnalysisCompleted(TriageResult result) async {
+    await _loadHistory();
+  }
+
   String _formatTurkishDate(DateTime date) {
     final month = _turkishMonths[date.month - 1];
     final hour = date.hour.toString().padLeft(2, '0');
@@ -101,7 +106,10 @@ class _HomeScreenState extends State<HomeScreen> {
         index: _currentIndex,
         children: [
           _buildDashboardTab(),
-          _buildAssessmentPlaceholderTab(),
+          AssessmentScreen(
+            onBackToHome: () => _selectTab(0),
+            onAnalysisCompleted: _handleAnalysisCompleted,
+          ),
           _buildHistoryProfilePlaceholderTab(),
         ],
       ),
@@ -619,82 +627,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 8),
                 _TriagePill(code: item.triageCode),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAssessmentPlaceholderTab() {
-    return SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                border: Border.all(color: const Color(0xFFCBD5E1)),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primaryText.withValues(alpha: 0.06),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFEDEA),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(
-                      Icons.add_a_photo_outlined,
-                      size: 32,
-                      color: AppColors.emergencyRed,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Hasar Analizi (Faz 4)',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    "Fotoğraf yükleme (Kamera/Galeri) ve 4 soruluk hızlı hasar anketi Faz 4'te bu sekmeye eklenecektir.",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.secondaryText,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _selectTab(0),
-                      icon: const Icon(Icons.home_outlined),
-                      label: const Text('Ana Sayfaya Dön'),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),

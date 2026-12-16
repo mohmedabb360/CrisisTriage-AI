@@ -30,10 +30,10 @@ class ApiService {
     http.Client? client,
   }) : _client = client ?? http.Client();
 
-  // Varsayılan yerel ağ adresi (aynı Wi-Fi üzerindeki gerçek telefon testi için).
+  // USB üzerinden gerçek telefon testi (adb reverse tcp:8000 tcp:8000) ve
+  // Windows masaüstü testi için varsayılan yerel adres: http://127.0.0.1:8000
   // Android emülatör için: http://10.0.2.2:8000
-  // Windows masaüstü testi için: http://127.0.0.1:8000
-  static const String defaultBaseUrl = 'http://192.168.1.105:8000';
+  static const String defaultBaseUrl = 'http://127.0.0.1:8000';
 
   final String baseUrl;
   final Duration timeout;
