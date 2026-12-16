@@ -1,13 +1,14 @@
-import 'dart:convert';
-import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'screens/login_screen.dart';
+import 'services/local_storage_service.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const CrisisTriageApp());
 }
 
+/// CrisisTriage-AI ana uygulama kökü.
 class CrisisTriageApp extends StatelessWidget {
   const CrisisTriageApp({super.key});
 
@@ -16,304 +17,265 @@ class CrisisTriageApp extends StatelessWidget {
     return MaterialApp(
       title: 'CrisisTriage-AI',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.red.shade800),
-        useMaterial3: true,
-      ),
-      home: const TriageHomePage(),
+      theme: AppTheme.lightTheme,
+      home: const AuthGate(),
     );
   }
 }
 
-class TriageHomePage extends StatefulWidget {
-  const TriageHomePage({super.key});
+/// Yerel oturumu kontrol ederek uygun başlangıç ekranını gösterir.
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
 
   @override
-  State<TriageHomePage> createState() => _TriageHomePageState();
+  State<AuthGate> createState() => _AuthGateState();
 }
 
-class _TriageHomePageState extends State<TriageHomePage> {
-  // ملاحظة مهمة للاتصال بالسيرفر:
-  // - إذا بتجرب على محاكي الأندرويد (Emulator): اتركها 10.0.2.2
-  // - إذا بتجرب على ويندوز (Windows): غيرها إلى 127.0.0.1
-  // - إذا بتجرب على موبايلك الحقيقي: غيرها إلى IP اللابتوب (مثل 192.168.1.5)
-  final String apiUrl = "http://192.168.1.105:8000/analyze";
+class _AuthGateState extends State<AuthGate> {
+  final _storageService = LocalStorageService();
 
-  File? _selectedImage;
-  final ImagePicker _picker = ImagePicker();
+  bool _isLoading = true;
+  UserSession? _session;
 
-  // إجابات الاستبيان الأربعة
-  bool _doorJammed = false;
-  bool _rebarVisible = false;
-  bool _xCracks = false;
-  bool _buildingTilted = false;
-
-  bool _isLoading = false;
-  Map<String, dynamic>? _result;
-  String? _errorMessage;
-
-  Future<void> _pickImage(ImageSource source) async {
-    final XFile? pickedFile = await _picker.pickImage(source: source);
-    if (pickedFile != null) {
-      setState(() {
-        _selectedImage = File(pickedFile.path);
-        _result = null;
-        _errorMessage = null;
-      });
-    }
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
   }
 
-  Future<void> _analyzeBuilding() async {
-    if (_selectedImage == null) {
-      setState(() {
-        _errorMessage = "Lütfen önce bir kolon/duvar fotoğrafı seçin.";
-      });
-      return;
-    }
-
+  Future<void> _restoreSession() async {
+    final session = await _storageService.getActiveSession();
+    if (!mounted) return;
     setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _result = null;
+      _session = session;
+      _isLoading = false;
     });
-
-    try {
-      var request = http.MultipartRequest('POST', Uri.parse(apiUrl));
-
-      // إرفاق الصورة
-      request.files.add(
-        await http.MultipartFile.fromPath('image', _selectedImage!.path),
-      );
-
-      // إرفاق إجابات الاستبيان
-      request.fields['door_jammed'] = _doorJammed.toString();
-      request.fields['rebar_visible'] = _rebarVisible.toString();
-      request.fields['x_cracks'] = _xCracks.toString();
-      request.fields['building_tilted'] = _buildingTilted.toString();
-
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        setState(() {
-          _result = jsonDecode(utf8.decode(response.bodyBytes));
-        });
-      } else {
-        setState(() {
-          _errorMessage = "Sunucu hatası: ${response.statusCode}";
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _errorMessage =
-            "Sunucuya bağlanılamadı. Backend'in çalıştığından emin olun.\n($e)";
-      });
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
   }
 
-  Color _getTriageColor(String code) {
-    switch (code) {
-      case "RED":
-        return Colors.red.shade700;
-      case "YELLOW":
-        return Colors.amber.shade800;
-      case "GREEN":
-        return Colors.green.shade700;
-      default:
-        return Colors.grey;
-    }
+  void _handleAuthSuccess(UserSession session) {
+    setState(() {
+      _session = session;
+    });
+  }
+
+  Future<void> _handleLogout() async {
+    await _storageService.logout();
+    if (!mounted) return;
+    setState(() {
+      _session = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'CrisisTriage-AI',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.emergencyRed),
         ),
-        backgroundColor: Colors.red.shade800,
-        centerTitle: true,
+      );
+    }
+
+    if (_session == null) {
+      return LoginScreen(onAuthSuccess: _handleAuthSuccess);
+    }
+
+    return _Phase2SessionPreviewScreen(
+      session: _session!,
+      onLogout: _handleLogout,
+    );
+  }
+}
+
+/// Faz 2 doğrulaması için geçici oturum özeti ekranı (Faz 3'te HomeScreen ile değiştirilecek).
+class _Phase2SessionPreviewScreen extends StatelessWidget {
+  const _Phase2SessionPreviewScreen({
+    required this.session,
+    required this.onLogout,
+  });
+
+  final UserSession session;
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('CrisisTriage-AI'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. منطقة عرض الصورة
-            Container(
-              height: 220,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade200,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade400),
-              ),
-              child: _selectedImage != null
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.file(_selectedImage!, fit: BoxFit.cover),
-                    )
-                  : const Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_a_photo, size: 50, color: Colors.grey),
-                          SizedBox(height: 8),
-                          Text(
-                            "Hasarlı kolon/duvar fotoğrafı yükleyin",
-                            style: TextStyle(color: Colors.grey),
-                          ),
-                        ],
-                      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryText.withValues(alpha: 0.06),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
-            ),
-            const SizedBox(height: 12),
-
-            // أزرار الكاميرا والاستوديو
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _pickImage(ImageSource.camera),
-                    icon: const Icon(Icons.camera_alt),
-                    label: const Text("Kamera"),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _pickImage(ImageSource.gallery),
-                    icon: const Icon(Icons.photo_library),
-                    label: const Text("Galeri"),
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 32),
-
-            // 2. أسئلة الاستبيان السريعة
-            const Text(
-              "Hızlı Hasar Anketi",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            SwitchListTile(
-              title: const Text("Kapı veya pencereler sıkışmış mı?"),
-              value: _doorJammed,
-              onChanged: (val) => setState(() => _doorJammed = val),
-            ),
-            SwitchListTile(
-              title: const Text("Demir donatı (inşaat demiri) görünüyor mu?"),
-              value: _rebarVisible,
-              onChanged: (val) => setState(() => _rebarVisible = val),
-            ),
-            SwitchListTile(
-              title: const Text("Duvarda çapraz (X şeklinde) çatlak var mı?"),
-              value: _xCracks,
-              onChanged: (val) => setState(() => _xCracks = val),
-            ),
-            SwitchListTile(
-              title: const Text("Binada gözle görülür eğilme var mı?"),
-              value: _buildingTilted,
-              onChanged: (val) => setState(() => _buildingTilted = val),
-            ),
-            const SizedBox(height: 16),
-
-            // 3. زر التحليل
-            ElevatedButton(
-              onPressed: _isLoading ? null : _analyzeBuilding,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade800,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                textStyle: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 24,
-                      width: 24,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 3,
-                      ),
-                    )
-                  : const Text("Hasar Analizi Yap"),
-            ),
-            const SizedBox(height: 20),
-
-            // رسالة الخطأ إن وجدت
-            if (_errorMessage != null)
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.shade300),
-                ),
-                child: Text(
-                  _errorMessage!,
-                  style: TextStyle(color: Colors.red.shade900),
-                ),
-              ),
-
-            // 4. بطاقة النتيجة النهائية
-            if (_result != null) ...[
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: _getTriageColor(_result!['triage_code']),
-                  borderRadius: BorderRadius.circular(12),
+                  ],
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.safeGreenBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.verified_user_rounded,
+                              size: 16,
+                              color: AppColors.safeGreen,
+                            ),
+                            SizedBox(width: 6),
+                            Text(
+                              'OTURUM AÇIK',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.safeGreen,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Text(
-                      "TRİYAJ KODU: ${_result!['triage_code']}",
+                      session.fullName,
                       style: const TextStyle(
-                        color: Colors.white,
                         fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryText,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      _result!['recommendation'],
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
-                    ),
-                    const Divider(color: Colors.white54, height: 24),
-                    const Text(
-                      "Yapay Zekâ (YOLOv8) Tespitleri:",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    if ((_result!['ai_detections'] as List).isEmpty)
-                      const Text(
-                        "• Fotoğrafta belirgin yapısal çatlak tespit edilmedi.",
-                        style: TextStyle(color: Colors.white),
-                      )
-                    else
-                      ...(_result!['ai_detections'] as List).map(
-                        (det) => Text(
-                          "• ${det['damage_type']} (Güven: %${(det['confidence'] * 100).toStringAsFixed(0)})",
-                          style: const TextStyle(color: Colors.white),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFEDEA),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          session.role,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.emergencyRed,
+                          ),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 16),
+                    _InfoRow(
+                      icon: Icons.mail_outline,
+                      label: 'E-posta',
+                      value: session.email,
+                    ),
+                    if (session.phone.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _InfoRow(
+                        icon: Icons.call_outlined,
+                        label: 'Telefon',
+                        value: session.phone,
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        "Yerel oturum başarıyla kaydedildi. Uygulamayı kapatıp açsanız bile oturumunuz korunur. Faz 3'te Ana Sayfa bu ekrana bağlanacaktır.",
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF283044),
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: onLogout,
+                        icon: const Icon(Icons.logout),
+                        label: const Text('Çıkış Yap'),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ],
+            ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppColors.secondaryText),
+        const SizedBox(width: 8),
+        Text(
+          '$label: ',
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: AppColors.secondaryText,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.primaryText,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
