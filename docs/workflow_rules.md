@@ -53,6 +53,6 @@ When reaching **Phase 4** (live backend testing on a real Android phone over USB
 - [x] **Phase 1:** Foundation (`app_theme.dart`, `triage_result.dart`, `api_service.dart`) — committed to `main`
 - [x] **Phase 2:** Auth & Local Session (`local_storage_service.dart`, `login_screen.dart`, `signup_screen.dart`) — merged to `main`
 - [x] **Phase 3:** Home Dashboard & Bottom Navigation (`home_screen.dart`) — merged to `main`
-- [ ] **Phase 4:** Assessment Screen (`assessment_screen.dart` + `image_picker` + `api_service.dart`) — branch `feat/phase-4-assessment`
-- [ ] **Phase 5:** Result Screen (`result_screen.dart` + save to history)
+- [x] **Phase 4:** Assessment Screen (`assessment_screen.dart` + `image_picker` + `api_service.dart`) — merged to `main`
+- [ ] **Phase 5:** Result Screen (`result_screen.dart` + save to history) — branch `feat/phase-5-result`
 - [ ] **Phase 6:** History & Profile Screen (`history_profile_screen.dart` + filtering)
