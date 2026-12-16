@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
 import '../services/api_service.dart';
-import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import 'result_screen.dart';
 
 /// CrisisTriage-AI hasar analizi ekranı (4._hasar_analizi_ekran.html tasarımına uyumlu).
 class AssessmentScreen extends StatefulWidget {
@@ -26,7 +26,6 @@ class AssessmentScreen extends StatefulWidget {
 class _AssessmentScreenState extends State<AssessmentScreen> {
   final _picker = ImagePicker();
   final _apiService = ApiService();
-  final _storageService = LocalStorageService();
   final _buildingLabelController = TextEditingController();
 
   File? _selectedImage;
@@ -91,11 +90,16 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         buildingLabel: label.isEmpty ? null : label,
       );
 
-      await _storageService.saveInspectionResult(result);
-      widget.onAnalysisCompleted(result);
-
       if (!mounted) return;
-      await _showPhase4ResultPreview(result);
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ResultScreen(
+            result: result,
+            isAlreadySaved: false,
+            onReportSaved: () => widget.onAnalysisCompleted(result),
+          ),
+        ),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -113,192 +117,6 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         });
       }
     }
-  }
-
-  Future<void> _showPhase4ResultPreview(TriageResult result) {
-    final triageColor = AppTheme.triageColor(result.triageCode);
-    final triageBg = AppTheme.triageBackgroundColor(result.triageCode);
-    final triageLabel = AppTheme.triageLabelTr(result.triageCode);
-    final triageIcon = AppTheme.triageIcon(result.triageCode);
-
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: triageBg,
-                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    border: Border.all(
-                      color: triageColor.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(triageIcon, size: 32, color: triageColor),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              triageLabel,
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: triageColor,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              result.recommendation,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppColors.primaryText,
-                                height: 1.35,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Yapay Zekâ (YOLOv8) Tespitleri',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryText,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (result.aiDetections.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text(
-                      'Fotoğrafta belirgin yapısal çatlak tespit edilmedi.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.secondaryText,
-                      ),
-                    ),
-                  )
-                else
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 160),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: result.aiDetections.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
-                      itemBuilder: (_, index) {
-                        final det = result.aiDetections[index];
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color(0xFFCBD5E1),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  det.damageType,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primaryText,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '%${det.confidencePercent}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primaryText,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    "Sonuç geçmişe kaydedildi. Tam sonuç ekranı Faz 5'te eklenecektir.",
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF283044),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    child: const Text('Tamam'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   @override

@@ -6,6 +6,7 @@ import '../models/triage_result.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import 'assessment_screen.dart';
+import 'result_screen.dart';
 
 /// CrisisTriage-AI ana kabuk ekranı (Ana Sayfa + Alt Gezinme Çubuğu).
 class HomeScreen extends StatefulWidget {
@@ -566,9 +567,12 @@ class _HomeScreenState extends State<HomeScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Detaylı analiz sonucu Faz 5\'te açılacaktır.'),
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ResultScreen(
+                  result: item,
+                  isAlreadySaved: true,
+                ),
               ),
             );
           },
