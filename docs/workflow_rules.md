@@ -1,0 +1,58 @@
+# CrisisTriage-AI — Workflow & Engineering Rules
+
+> **For any AI assistant starting a new session:** Read this file along with `docs/mobile_plan.md`, `backend/main.py`, and `docs/designs/` before proposing or executing any work.
+
+---
+
+## 1. Core Project References
+- **Architecture & Phase Plan:** `docs/mobile_plan.md`
+- **Backend API Contract:** `backend/main.py` (FastAPI + YOLOv8)
+- **UI Designs & Design System:** `docs/designs/` (`crisistriage_ai_tasar_m_sistemi.md` + HTML screens `1._giri_yap.html` to `6._ge_mi_analizler_ve_profil.html`)
+
+---
+
+## 2. Language Rules
+- **Developer Communication:** Always communicate, plan, and explain code/concepts to the user in **clear, simple Arabic**.
+- **App UI & Errors:** **100% of visible UI text, labels, buttons, and user-facing error messages inside the Flutter app must be in Turkish**.
+
+---
+
+## 3. Step-by-Step Execution & Learning Cadence
+- **One Phase at a Time:** Follow `docs/mobile_plan.md` strictly phase by phase. **Never** move to the next phase until the user tests the current phase on their physical phone and confirms it works.
+- **Plan Before Acting:** Before writing any code or running mutating terminal commands, present the implementation plan in Arabic and wait for explicit user approval.
+- **Educational Wrap-Up:** After completing code for a phase, briefly explain in Arabic the new Flutter/Dart concepts introduced so the user learns along the way.
+
+---
+
+## 4. Git & GitHub Flow (Branch per Phase)
+- **Branch per Phase:** Before starting any new phase, create a dedicated branch from an up-to-date `main`:
+  - Phase 2: `feat/phase-2-auth`
+  - Phase 3: `feat/phase-3-home`
+  - Phase 4: `feat/phase-4-assessment`
+  - Phase 5: `feat/phase-5-result`
+  - Phase 6: `feat/phase-6-history`
+- **Commit & Push:** After the user verifies the phase works on their phone:
+  1. Commit using **Conventional Commits** (e.g., `feat(mobile): build login and signup screens with local session`).
+  2. Push the branch to GitHub (`git push -u origin <branch>`).
+  3. Guide the user to merge the branch into `main` (via PR on GitHub or `git merge`) before starting the next phase.
+- **Ignore Hygiene:** Always verify `.gitignore` excludes `venv/`, `__pycache__/`, `build/`, `.dart_tool/`, `.gradle/`, `.idea/`, `local.properties`, and `*.iml` so no temporary or environment files are committed.
+
+---
+
+## 5. Phase 4 Physical-Device Backend Connection Reminder
+When reaching **Phase 4** (live backend testing on a real Android phone over USB):
+- Remind the user to run:
+  ```powershell
+  adb reverse tcp:8000 tcp:8000
+  ```
+- Remind the user to set the API base URL in `mobile-app/lib/services/api_service.dart` to `http://127.0.0.1:8000` (endpoint `http://127.0.0.1:8000/analyze`) to bypass Windows Firewall issues.
+
+---
+
+## 6. Phase Progress Tracker
+- [x] **Phase 1:** Foundation (`app_theme.dart`, `triage_result.dart`, `api_service.dart`) — committed to `main`
+- [ ] **Phase 2:** Auth & Local Session (`local_storage_service.dart`, `login_screen.dart`, `signup_screen.dart`) — branch `feat/phase-2-auth`
+- [ ] **Phase 3:** Home Dashboard & Bottom Navigation (`home_screen.dart`)
+- [ ] **Phase 4:** Assessment Screen (`assessment_screen.dart` + `image_picker` + `api_service.dart`)
+- [ ] **Phase 5:** Result Screen (`result_screen.dart` + save to history)
+- [ ] **Phase 6:** History & Profile Screen (`history_profile_screen.dart` + filtering)

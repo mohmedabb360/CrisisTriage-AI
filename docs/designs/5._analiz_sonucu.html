@@ -1,0 +1,225 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CrisisTriage-AI — Analiz Sonucu</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#B91C1C',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#93000B',
+        'primary-container': '#FFEDEA',
+        'on-primary-container': '#690005',
+        'background': '#F8FAFC',
+        'on-background': '#0F172A',
+        'surface': '#FFFFFF',
+        'on-surface': '#0F172A',
+        'surface-container': '#F1F5F9',
+        'on-surface-container': '#0F172A',
+        'surface-variant': '#E2E8F0',
+        'on-surface-variant': '#283044',
+        'outline': '#6F778E',
+        'outline-variant': '#CBD5E1',
+        'critical-red': '#DC2626',
+        'on-critical-red': '#FFFFFF',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#690005',
+        'caution-amber': '#D97706',
+        'caution-container': '#FFEDE3',
+        'on-caution-container': '#6E3900',
+        'safe-green': '#16A34A',
+        'safe-text': '#006E2D',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#003914',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Contextual Top Header -->
+    <header class="px-lg pt-lg pb-md flex items-center justify-between gap-md bg-background sticky top-0 z-20 border-b border-outline-variant">
+      <div class="flex items-center gap-md">
+        <a href="../hasar-analizi/HasarAnalizi.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Geri dön" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface text-on-surface border border-outline-variant hover:bg-surface-container transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+        </a>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+            Analiz Sonucu
+          </h1>
+          <p class="font-mono text-mono-md text-on-surface-variant tabular-nums" data-design-text-token="mono-md">
+            #TRJ-2026-042 • 15 Ara 2026
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <main class="px-lg pt-lg flex flex-col gap-lg">
+      <!-- Top Critical Status Banner -->
+      <section aria-label="Triyaj Durumu" class="rounded-lg bg-critical-red text-on-critical-red p-lg shadow-[0_4px_14px_rgba(220,38,38,0.28)] flex items-start gap-md">
+        <div class="w-12 h-12 rounded-md bg-on-critical-red/15 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[28px] text-on-critical-red" aria-hidden="true">report</span>
+        </div>
+        <div class="flex flex-col gap-xs">
+          <h2 class="font-headline text-headline-md text-on-critical-red" data-design-text-token="headline-md">
+            TRİYAJ KODU: KIRMIZI
+          </h2>
+          <p class="font-body text-body-md text-on-critical-red font-medium" data-design-text-token="body-md">
+            Yüksek Risk — Binayı Derhal Tahliye Edin
+          </p>
+        </div>
+      </section>
+
+      <!-- Analyzed Photo Card with YOLOv8 Bounding Boxes -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] overflow-hidden flex flex-col">
+        <div class="relative w-full h-60 bg-surface-container">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAUz1RMSgZLgOzbbdgmnE4_cwasu3GHqSX_PiZsHiflU9r_F9ryXfkAvskqMatu91AcE9x3YIAClEyVZvk6It3XHzwCdUk9oikD7jY1Gh02di2LBSg8IEzCahfc1sY0IiM-GBDv9AY07ldZTvQlIVy-jX-vAzqFbNa3kOm1vlvt5vcJoYHqatQS_OZZtYF-03ZwVzBlpLVP6BvvOo14CKlI_dov561hTwK4vryM3wjOInUMCVnfPcCD-sNOyEvj" alt="YOLOv8 yapısal çatlak tespiti uygulanmış kolon fotoğrafı" class="w-full h-full object-cover">
+          <!-- YOLOv8 Bounding Box 1: Primary Diagonal Crack -->
+          <div class="absolute top-8 left-10 w-44 h-28 border-2 border-critical-red rounded-sm pointer-events-none">
+            <span class="inline-flex items-center gap-xs bg-critical-red text-on-critical-red px-sm py-xs rounded-sm font-mono text-body-sm tabular-nums -translate-y-full shadow-sm" data-design-text-token="body-sm">
+              Yapısal Çatlak %91
+            </span>
+          </div>
+          <!-- YOLOv8 Bounding Box 2: Rebar / Spalling -->
+          <div class="absolute bottom-6 right-8 w-32 h-16 border-2 border-caution-amber rounded-sm pointer-events-none">
+            <span class="inline-flex items-center gap-xs bg-caution-container text-on-caution-container border border-caution-amber px-sm py-xs rounded-sm font-mono text-body-sm tabular-nums -translate-y-full shadow-sm" data-design-text-token="body-sm">
+              Donatı Açığı %84
+            </span>
+          </div>
+        </div>
+        <div class="p-md flex items-center justify-between gap-sm border-t border-outline-variant">
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Model: YOLOv8-Struct-v2</span>
+          <span class="font-mono text-mono-md text-on-surface tabular-nums" data-design-text-token="mono-md">Güven: %91</span>
+        </div>
+      </article>
+
+      <!-- AI & Survey Findings Summary Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-lg flex flex-col gap-md">
+        <header class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">fact_check</span>
+          <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">
+            Yapay Zekâ ve Anket Bulguları
+          </h3>
+        </header>
+
+        <ul class="flex flex-col gap-sm">
+          <li class="flex items-start gap-sm p-sm rounded-md bg-critical-container/60">
+            <span class="material-symbols-outlined text-[18px] text-critical-red shrink-0 mt-0.5" aria-hidden="true">dangerous</span>
+            <div class="flex flex-col">
+              <span class="font-label text-label-md text-on-critical-container" data-design-text-token="label-md">Kesme (X) Çatlağı Tespit Edildi</span>
+              <span class="font-body text-body-sm text-on-critical-container" data-design-text-token="body-sm">Taşıyıcı kolonda kritik diyagonal yarılma (%91 güven)</span>
+            </div>
+          </li>
+          <li class="flex items-start gap-sm p-sm rounded-md bg-caution-container/70">
+            <span class="material-symbols-outlined text-[18px] text-on-caution-container shrink-0 mt-0.5" aria-hidden="true">warning</span>
+            <div class="flex flex-col">
+              <span class="font-label text-label-md text-on-caution-container" data-design-text-token="label-md">Demir Donatı Açığa Çıkmış</span>
+              <span class="font-body text-body-sm text-on-caution-container" data-design-text-token="body-sm">Beton kabuk dökülmesi ve saha anketi onayı</span>
+            </div>
+          </li>
+          <li class="flex items-start gap-sm p-sm rounded-md bg-surface-container">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0 mt-0.5" aria-hidden="true">door_front</span>
+            <div class="flex flex-col">
+              <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Kapı ve Pencerelerde Sıkışma</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Kat düzleminde kalıcı deformasyon göstergesi</span>
+            </div>
+          </li>
+        </ul>
+      </article>
+
+      <!-- Actionable Advice Box -->
+      <section class="rounded-lg bg-critical-container border border-critical-red/30 p-lg flex flex-col gap-xs">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-[20px] text-on-critical-container" aria-hidden="true">health_and_safety</span>
+          <h3 class="font-title text-title-md text-on-critical-container" data-design-text-token="title-md">Güvenlik Tavsiyesi</h3>
+        </div>
+        <p class="font-body text-body-md text-on-critical-container text-pretty" data-design-text-token="body-md">
+          Taşıyıcı sistemde ağır hasar belirtileri mevcuttur. Yapıya kesinlikle girmeyin, çevresinde güvenli mesafe bırakın ve konumu AFAD / yetkili mühendislik ekiplerine iletin.
+        </p>
+      </section>
+    </main>
+
+    <!-- Bottom Action Buttons -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface border-t border-outline-variant px-lg py-md z-20">
+      <div class="grid grid-cols-2 gap-sm">
+        <a href="../gecmis-ve-profil/GecmisVeProfil.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-xs min-h-[48px] px-md py-sm rounded-md bg-surface text-on-surface border border-outline-variant shadow-sm hover:bg-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_add</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Raporu Kaydet</span>
+        </a>
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-xs min-h-[48px] px-md py-sm rounded-md bg-primary text-on-primary shadow-sm hover:bg-primary-dark transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">share_location</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Konum ile Paylaş</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+</body></html>

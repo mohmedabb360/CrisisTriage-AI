@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CrisisTriage-AI — Yeni Hesap Oluştur</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#B91C1C',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#93000B',
+        'primary-container': '#FFEDEA',
+        'on-primary-container': '#690005',
+        'background': '#F8FAFC',
+        'on-background': '#0F172A',
+        'surface': '#FFFFFF',
+        'on-surface': '#0F172A',
+        'surface-container': '#F1F5F9',
+        'on-surface-container': '#0F172A',
+        'surface-variant': '#E2E8F0',
+        'on-surface-variant': '#283044',
+        'outline': '#6F778E',
+        'outline-variant': '#CBD5E1',
+        'critical-red': '#DC2626',
+        'on-critical-red': '#FFFFFF',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#690005',
+        'caution-amber': '#D97706',
+        'caution-container': '#FFEDE3',
+        'on-caution-container': '#6E3900',
+        'safe-green': '#16A34A',
+        'safe-text': '#006E2D',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#003914',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto px-lg py-xl flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <main class="flex flex-col gap-lg">
+      <!-- Header -->
+      <header class="flex items-center gap-md pt-xs">
+        <a href="../giris-yap/GirisYap.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Giriş ekranına dön" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface text-on-surface border border-outline-variant hover:bg-surface-container transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+        </a>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-headline-lg-mobile text-on-surface" data-design-text-token="headline-lg-mobile">
+            Yeni Hesap Oluştur
+          </h1>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+            CrisisTriage-AI saha triyaj ağına katılın
+          </p>
+        </div>
+      </header>
+
+      <!-- Sign Up Form Card -->
+      <section class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-xl flex flex-col gap-lg">
+        <form action="../ana-sayfa/AnaSayfa.html" class="flex flex-col gap-md" onsubmit="event.preventDefault(); window.location.href=&#39;../ana-sayfa/AnaSayfa.html&#39;;">
+          <!-- Full Name -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Ad Soyad</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined absolute left-md text-on-surface-variant text-[20px] pointer-events-none">person</span>
+              <input type="text" required placeholder="Kemal Kaya" autocomplete="name" class="w-full min-h-[48px] pl-3xl pr-lg py-md rounded-md bg-background text-on-surface border border-outline-variant placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none font-body text-body-lg">
+            </div>
+          </label>
+
+          <!-- Email -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs w-full">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">E-posta</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined absolute left-md text-on-surface-variant text-[20px] pointer-events-none">mail</span>
+              <input type="email" required placeholder="kemal.kaya@afad.gov.tr" inputmode="email" autocomplete="email" class="w-full min-h-[48px] pl-3xl pr-lg py-md rounded-md bg-background text-on-surface border border-outline-variant placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none font-body text-body-lg">
+            </div>
+          </label>
+
+          <!-- Phone Number -->
+          <label data-component-id="input-field-tel" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs w-full">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Telefon Numarası</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined absolute left-md text-on-surface-variant text-[20px] pointer-events-none">call</span>
+              <input type="tel" required placeholder="0532 410 22 85" inputmode="tel" autocomplete="tel" class="w-full min-h-[48px] pl-3xl pr-lg py-md rounded-md bg-background text-on-surface border border-outline-variant placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none font-body text-body-lg">
+            </div>
+          </label>
+
+          <!-- Password -->
+          <label data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-xs w-full">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Şifre</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined absolute left-md text-on-surface-variant text-[20px] pointer-events-none">lock</span>
+              <input id="signup-password" type="password" required placeholder="En az 8 karakter" autocomplete="new-password" class="w-full min-h-[48px] pl-3xl pr-3xl py-md rounded-md bg-background text-on-surface border border-outline-variant placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none font-body text-body-lg">
+              <button type="button" id="toggle-signup-password" aria-label="Şifreyi göster" class="absolute right-sm w-10 h-10 flex items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[20px]" id="toggle-signup-icon">visibility</span>
+              </button>
+            </div>
+          </label>
+
+          <!-- Segmented Role Selector -->
+          <div class="flex flex-col gap-xs pt-xs">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Kullanıcı Rolü</span>
+            <div class="grid grid-cols-3 gap-xs p-xs rounded-md bg-surface-container border border-outline-variant" role="radiogroup" aria-label="Kullanıcı Rolü">
+              <button type="button" role="radio" aria-checked="false" data-role-option class="min-h-[44px] px-xs py-xs rounded-sm font-label text-body-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change text-center leading-tight">
+                <span data-design-text-token="body-sm">Vatandaş</span>
+              </button>
+              <button type="button" role="radio" aria-checked="true" data-role-option class="min-h-[44px] px-xs py-xs rounded-sm bg-surface text-primary shadow-sm border border-outline-variant font-label text-body-sm font-semibold transition-colors duration-state-change text-center leading-tight">
+                <span data-design-text-token="body-sm">İnşaat Mühendisi</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-role-option class="min-h-[44px] px-xs py-xs rounded-sm font-label text-body-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change text-center leading-tight">
+                <span data-design-text-token="body-sm">Arama Kurtarma</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Primary CTA -->
+          <div class="pt-sm">
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-sm min-h-[52px] px-xl py-md rounded-md bg-primary text-on-primary shadow-sm hover:bg-primary-dark active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Kayıt Ol</span>
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <!-- Bottom Login Link -->
+    <footer class="pt-xl pb-sm text-center">
+      <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+        Zaten hesabınız var mı?
+        <a href="../giris-yap/GirisYap.html" class="font-label text-label-md text-primary hover:underline ml-xs" data-design-text-token="label-md">Giriş Yap</a>
+      </p>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('toggle-signup-password');
+      const input = document.getElementById('signup-password');
+      const icon = document.getElementById('toggle-signup-icon');
+      if (btn && input && icon) {
+        btn.addEventListener('click', function () {
+          const isHidden = input.type === 'password';
+          input.type = isHidden ? 'text' : 'password';
+          icon.textContent = isHidden ? 'visibility_off' : 'visibility';
+        });
+      }
+
+      const roleButtons = document.querySelectorAll('[data-role-option]');
+      roleButtons.forEach(function (rb) {
+        rb.addEventListener('click', function () {
+          roleButtons.forEach(function (other) {
+            other.setAttribute('aria-checked', 'false');
+            other.classList.remove('bg-surface', 'text-primary', 'shadow-sm', 'border', 'border-outline-variant', 'font-semibold');
+            other.classList.add('text-on-surface-variant');
+          });
+          rb.setAttribute('aria-checked', 'true');
+          rb.classList.remove('text-on-surface-variant');
+          rb.classList.add('bg-surface', 'text-primary', 'shadow-sm', 'border', 'border-outline-variant', 'font-semibold');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

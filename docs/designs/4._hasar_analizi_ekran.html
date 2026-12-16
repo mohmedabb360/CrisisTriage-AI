@@ -1,0 +1,246 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CrisisTriage-AI — Hasar Analizi Ekranı</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#B91C1C',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#93000B',
+        'primary-container': '#FFEDEA',
+        'on-primary-container': '#690005',
+        'background': '#F8FAFC',
+        'on-background': '#0F172A',
+        'surface': '#FFFFFF',
+        'on-surface': '#0F172A',
+        'surface-container': '#F1F5F9',
+        'on-surface-container': '#0F172A',
+        'surface-variant': '#E2E8F0',
+        'on-surface-variant': '#283044',
+        'outline': '#6F778E',
+        'outline-variant': '#CBD5E1',
+        'critical-red': '#DC2626',
+        'on-critical-red': '#FFFFFF',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#690005',
+        'caution-amber': '#D97706',
+        'caution-container': '#FFEDE3',
+        'on-caution-container': '#6E3900',
+        'safe-green': '#16A34A',
+        'safe-text': '#006E2D',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#003914',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Contextual Top Header -->
+    <header class="px-lg pt-lg pb-md flex items-center gap-md bg-background sticky top-0 z-10 border-b border-outline-variant">
+      <a href="../ana-sayfa/AnaSayfa.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Ana sayfaya dön" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface text-on-surface border border-outline-variant hover:bg-surface-container transition-colors duration-state-change shrink-0">
+        <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+      </a>
+      <div class="flex flex-col">
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+          Hasar Analizi
+        </h1>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+          Atatürk Bulvarı No: 42 • Antakya
+        </p>
+      </div>
+    </header>
+
+    <main class="px-lg pt-lg flex flex-col gap-lg">
+      <!-- Step 1 Card: Photo Upload -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-lg flex flex-col gap-md">
+        <header class="flex items-center justify-between gap-sm">
+          <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">
+            1. Kolon / Duvar Fotoğrafı
+          </h2>
+          <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-safe-container text-on-safe-container font-label text-body-sm" data-design-text-token="body-sm">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+            <span>Yüklendi</span>
+          </span>
+        </header>
+
+        <!-- Dashed Interactive Preview Box -->
+        <div class="relative rounded-lg border-2 border-dashed border-outline-variant bg-surface-container overflow-hidden">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAUz1RMSgZLgOzbbdgmnE4_cwasu3GHqSX_PiZsHiflU9r_F9ryXfkAvskqMatu91AcE9x3YIAClEyVZvk6It3XHzwCdUk9oikD7jY1Gh02di2LBSg8IEzCahfc1sY0IiM-GBDv9AY07ldZTvQlIVy-jX-vAzqFbNa3kOm1vlvt5vcJoYHqatQS_OZZtYF-03ZwVzBlpLVP6BvvOo14CKlI_dov561hTwK4vryM3wjOInUMCVnfPcCD-sNOyEvj" alt="Hasarlı betonarme kolon çatlak örneği" class="w-full h-48 object-cover">
+          <div class="p-sm bg-surface/95 border-t border-outline-variant flex items-center justify-between gap-sm">
+            <span class="font-mono text-mono-md text-on-surface truncate" data-design-text-token="mono-md">kolon_kuzey_01.jpg</span>
+            <span class="font-body text-body-sm text-on-surface-variant shrink-0" data-design-text-token="body-sm">Değiştirmek için seçin</span>
+          </div>
+        </div>
+
+        <!-- Side-by-side Camera & Gallery buttons -->
+        <footer class="grid grid-cols-2 gap-sm">
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-sm min-h-[48px] px-lg py-sm rounded-md bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-variant transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">photo_camera</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Kamera</span>
+          </button>
+          <button data-component-id="button-with-icon-gallery" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-sm min-h-[48px] px-lg py-sm rounded-md bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-variant transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">photo_library</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Galeri</span>
+          </button>
+        </footer>
+      </article>
+
+      <!-- Step 2 Card: Quick Structural Damage Survey -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-lg flex flex-col gap-md">
+        <header class="flex flex-col gap-xs">
+          <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">
+            2. Hızlı Yapısal Hasar Anketi
+          </h2>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+            Gözlemlediğiniz yapısal belirtileri işaretleyin
+          </p>
+        </header>
+
+        <div class="flex flex-col gap-sm">
+          <!-- Switch 1 -->
+          <div data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="min-h-[56px] flex items-center justify-between gap-md p-md rounded-md bg-background border border-outline-variant">
+            <div class="flex items-center gap-md min-w-0">
+              <span class="material-symbols-outlined text-[22px] text-on-surface-variant shrink-0" aria-hidden="true">door_front</span>
+              <span class="font-body text-body-md text-on-surface font-medium" data-design-text-token="body-md">Kapı veya pencereler sıkışmış mı?</span>
+            </div>
+            <button type="button" role="switch" aria-checked="true" data-survey-switch class="relative shrink-0 inline-flex items-center justify-end w-12 h-7 rounded-full bg-primary p-xs transition-colors duration-state-change">
+              <span class="w-5 h-5 rounded-full bg-on-primary shadow-sm"></span>
+            </button>
+          </div>
+
+          <!-- Switch 2 -->
+          <div data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="min-h-[56px] flex items-center justify-between gap-md p-md rounded-md bg-background border border-outline-variant">
+            <div class="flex items-center gap-md min-w-0">
+              <span class="material-symbols-outlined text-[22px] text-on-surface-variant shrink-0" aria-hidden="true">grid_on</span>
+              <span class="font-body text-body-md text-on-surface font-medium" data-design-text-token="body-md">Demir donatı (inşaat demiri) görünüyor mu?</span>
+            </div>
+            <button type="button" role="switch" aria-checked="true" data-survey-switch class="relative shrink-0 inline-flex items-center justify-end w-12 h-7 rounded-full bg-primary p-xs transition-colors duration-state-change">
+              <span class="w-5 h-5 rounded-full bg-on-primary shadow-sm"></span>
+            </button>
+          </div>
+
+          <!-- Switch 3 -->
+          <div data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="min-h-[56px] flex items-center justify-between gap-md p-md rounded-md bg-background border border-outline-variant">
+            <div class="flex items-center gap-md min-w-0">
+              <span class="material-symbols-outlined text-[22px] text-on-surface-variant shrink-0" aria-hidden="true">crisis_alert</span>
+              <span class="font-body text-body-md text-on-surface font-medium" data-design-text-token="body-md">Duvarda çapraz (X şeklinde) çatlak var mı?</span>
+            </div>
+            <button type="button" role="switch" aria-checked="true" data-survey-switch class="relative shrink-0 inline-flex items-center justify-end w-12 h-7 rounded-full bg-primary p-xs transition-colors duration-state-change">
+              <span class="w-5 h-5 rounded-full bg-on-primary shadow-sm"></span>
+            </button>
+          </div>
+
+          <!-- Switch 4 -->
+          <div data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="min-h-[56px] flex items-center justify-between gap-md p-md rounded-md bg-background border border-outline-variant">
+            <div class="flex items-center gap-md min-w-0">
+              <span class="material-symbols-outlined text-[22px] text-on-surface-variant shrink-0" aria-hidden="true">domain_disabled</span>
+              <span class="font-body text-body-md text-on-surface font-medium" data-design-text-token="body-md">Binada gözle görülür eğilme var mı?</span>
+            </div>
+            <button type="button" role="switch" aria-checked="false" data-survey-switch class="relative shrink-0 inline-flex items-center justify-start w-12 h-7 rounded-full bg-surface-variant border border-outline p-xs transition-colors duration-state-change">
+              <span class="w-4 h-4 rounded-full bg-outline"></span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <!-- Fixed Bottom Primary Action -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface border-t border-outline-variant px-lg py-md z-20">
+      <a href="../analiz-sonucu/AnalizSonucu.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-sm min-h-[52px] px-xl py-md rounded-md bg-primary text-on-primary shadow-sm hover:bg-primary-dark active:scale-[0.99] transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">analytics</span>
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Hasar Analizi Yap</span>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      document.querySelectorAll('[data-survey-switch]').forEach(function (sw) {
+        sw.addEventListener('click', function () {
+          const checked = sw.getAttribute('aria-checked') === 'true';
+          const next = !checked;
+          sw.setAttribute('aria-checked', String(next));
+          const thumb = sw.querySelector('span');
+          if (next) {
+            sw.className = 'relative shrink-0 inline-flex items-center justify-end w-12 h-7 rounded-full bg-primary p-xs transition-colors duration-state-change';
+            if (thumb) thumb.className = 'w-5 h-5 rounded-full bg-on-primary shadow-sm';
+          } else {
+            sw.className = 'relative shrink-0 inline-flex items-center justify-start w-12 h-7 rounded-full bg-surface-variant border border-outline p-xs transition-colors duration-state-change';
+            if (thumb) thumb.className = 'w-4 h-4 rounded-full bg-outline';
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

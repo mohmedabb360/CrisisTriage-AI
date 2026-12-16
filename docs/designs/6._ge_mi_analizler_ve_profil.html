@@ -1,0 +1,258 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CrisisTriage-AI — Geçmiş Analizler ve Profil</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#B91C1C',
+        'on-primary': '#FFFFFF',
+        'primary-dark': '#93000B',
+        'primary-container': '#FFEDEA',
+        'on-primary-container': '#690005',
+        'background': '#F8FAFC',
+        'on-background': '#0F172A',
+        'surface': '#FFFFFF',
+        'on-surface': '#0F172A',
+        'surface-container': '#F1F5F9',
+        'on-surface-container': '#0F172A',
+        'surface-variant': '#E2E8F0',
+        'on-surface-variant': '#283044',
+        'outline': '#6F778E',
+        'outline-variant': '#CBD5E1',
+        'critical-red': '#DC2626',
+        'on-critical-red': '#FFFFFF',
+        'critical-container': '#FFEDEA',
+        'on-critical-container': '#690005',
+        'caution-amber': '#D97706',
+        'caution-container': '#FFEDE3',
+        'on-caution-container': '#6E3900',
+        'safe-green': '#16A34A',
+        'safe-text': '#006E2D',
+        'safe-container': '#C5FFC8',
+        'on-safe-container': '#003914',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Mono:wght@500&amp;family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <main class="px-lg pt-xl flex flex-col gap-lg">
+      <!-- User Profile Summary Strip -->
+      <header class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-lg flex items-center justify-between gap-md">
+        <div class="flex items-center gap-md min-w-0">
+          <div class="w-12 h-12 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-headline text-title-lg shrink-0">
+            KK
+          </div>
+          <div class="flex flex-col gap-xs min-w-0">
+            <h1 class="font-headline text-title-lg text-on-surface truncate" data-design-text-token="title-lg">
+              Kemal Kaya
+            </h1>
+            <span class="inline-flex items-center gap-xs w-fit px-sm py-xs rounded-full bg-surface-container border border-outline-variant text-on-surface-variant font-label text-body-sm" data-design-text-token="body-sm">
+              <span class="material-symbols-outlined text-[14px] text-primary" aria-hidden="true">engineering</span>
+              <span>İnşaat Mühendisi</span>
+            </span>
+          </div>
+        </div>
+        <a href="../giris-yap/GirisYap.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Ayarlar ve Çıkış" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface text-on-surface border border-outline-variant hover:text-primary hover:bg-surface-container transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]">logout</span>
+        </a>
+      </header>
+
+      <!-- Section Heading & Filter Chips -->
+      <section class="flex flex-col gap-md">
+        <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">
+          Kayıtlı Triyaj Raporları
+        </h2>
+
+        <div class="flex items-center gap-sm overflow-x-auto pb-xs" role="group" aria-label="Triyaj kodu filtresi">
+          <button data-component-id="chip-action" data-component-type="chip" data-component-variant="filter" data-filter="all" aria-pressed="true" type="button" class="inline-flex items-center justify-center min-h-[40px] px-lg py-xs rounded-full bg-on-surface text-surface font-label text-label-md shrink-0 transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Tümü</span>
+          </button>
+          <button data-component-id="chip-filter-red" data-component-type="chip" data-component-variant="filter" data-filter="red" aria-pressed="false" type="button" class="inline-flex items-center justify-center min-h-[40px] px-lg py-xs rounded-full bg-surface text-on-surface border border-outline-variant font-label text-label-md shrink-0 hover:bg-surface-container transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Kırmızı</span>
+          </button>
+          <button data-component-id="chip-filter-amber" data-component-type="chip" data-component-variant="filter" data-filter="amber" aria-pressed="false" type="button" class="inline-flex items-center justify-center min-h-[40px] px-lg py-xs rounded-full bg-surface text-on-surface border border-outline-variant font-label text-label-md shrink-0 hover:bg-surface-container transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Sarı</span>
+          </button>
+          <button data-component-id="chip-filter-green" data-component-type="chip" data-component-variant="filter" data-filter="green" aria-pressed="false" type="button" class="inline-flex items-center justify-center min-h-[40px] px-lg py-xs rounded-full bg-surface text-on-surface border border-outline-variant font-label text-label-md shrink-0 hover:bg-surface-container transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Yeşil</span>
+          </button>
+        </div>
+
+        <!-- Saved Reports List -->
+        <div class="flex flex-col gap-sm" id="reports-list">
+          <!-- Report 1: KIRMIZI -->
+          <a href="../analiz-sonucu/AnalizSonucu.html" data-report-status="red" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-md flex items-center gap-md hover:bg-surface-container transition-colors duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCbL0hDetzPtxHDSIQIxLLrOTuBaVW1qSo1fApRSYj4aNt5kxj6f68frnwDBSG8oVMFSJqrN5bZLx6Xigclrzd90GBWs5cR8HL1zJrwWeFXJBfuoOcM9GrVhUzUk_3NzNhpvhCqNDLAsPweGVG6_hufDpZUVVPjkBrHoE7o3IpW10BpkihqGoKAa1FX5Ko4vTNiXI559u13Ns3hcOT8QXlo3UHa99xrxBMS-ymNtexczKQ0hcb2g6rFhg" alt="Atatürk Bulvarı No: 42" class="w-16 h-16 rounded-md object-cover shrink-0 bg-surface-container">
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">Atatürk Bulvarı No: 42</h3>
+              <p class="font-body text-body-sm text-on-surface-variant truncate tabular-nums" data-design-text-token="body-sm">15 Ara 2026, 14:20</p>
+              <span class="inline-flex items-center gap-xs w-fit px-sm py-xs rounded-full bg-critical-container text-on-critical-container font-label text-body-sm font-bold" data-design-text-token="body-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">dangerous</span>
+                <span>KIRMIZI</span>
+              </span>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant text-[22px] shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <!-- Report 2: SARI -->
+          <a href="../analiz-sonucu/AnalizSonucu.html" data-report-status="amber" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-md flex items-center gap-md hover:bg-surface-container transition-colors duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBS6F707SvAFmjKuEf8xNpQCdfemDAJwQRwxAWytY8MSqNDVMWYFmWD3HU4epOfFifQEjDrYf_m75LF_tp9_ED9JTEZIyeZPeB5mLrQ2tjlXpW0A16BCIj5ziVhC8COwqcC419-FF0hrdiDSuf82ntbwGDVJdPmMANZy_ZySqiADAOYkZleMbpBU5rRPYPmTuJVKD2Hgr9UNT3VbMrwZZRMCuFgj2Mm8HuIE6kXzuvAxRfKx1JSldP9A6Kc" alt="Cumhuriyet Cad. No: 18" class="w-16 h-16 rounded-md object-cover shrink-0 bg-surface-container">
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">Cumhuriyet Cad. No: 18</h3>
+              <p class="font-body text-body-sm text-on-surface-variant truncate tabular-nums" data-design-text-token="body-sm">14 Ara 2026, 11:05</p>
+              <span class="inline-flex items-center gap-xs w-fit px-sm py-xs rounded-full bg-caution-container text-on-caution-container font-label text-body-sm font-bold" data-design-text-token="body-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span>
+                <span>SARI</span>
+              </span>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant text-[22px] shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <!-- Report 3: YEŞİL -->
+          <a href="../analiz-sonucu/AnalizSonucu.html" data-report-status="green" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-md flex items-center gap-md hover:bg-surface-container transition-colors duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrD9vFFjgdGxr_L73g23_NCDWmoSM1DJfcXAz-STVcO7ade3Eh0so4rbrTkZPyUkGkL9SxfjRsz0vMeUpMfwb-b6quW_1i31mZGwAssKHoz0KvF2CTJj6e9HvNQCsr6bwQE5WKECuZR2t9fyb67Zodw_DmYJVn2UcvL9qZOeZKskT4nUuft1jbKJ_oE9NxuxWd6JNj9cMAKBy3FVBl9Ynwmf1BvPGMh6GhssDpa5B4q-kCfR-xG2jeMBligd" alt="İnönü Mah. 104. Sk. No: 7" class="w-16 h-16 rounded-md object-cover shrink-0 bg-surface-container">
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">İnönü Mah. 104. Sk. No: 7</h3>
+              <p class="font-body text-body-sm text-on-surface-variant truncate tabular-nums" data-design-text-token="body-sm">13 Ara 2026, 16:40</p>
+              <span class="inline-flex items-center gap-xs w-fit px-sm py-xs rounded-full bg-safe-container text-on-safe-container font-label text-body-sm font-bold" data-design-text-token="body-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                <span>YEŞİL</span>
+              </span>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant text-[22px] shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <!-- Report 4: KIRMIZI -->
+          <a href="../analiz-sonucu/AnalizSonucu.html" data-report-status="red" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface rounded-lg border border-outline-variant shadow-[0_2px_8px_rgba(15,23,42,0.06)] p-md flex items-center gap-md hover:bg-surface-container transition-colors duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAUz1RMSgZLgOzbbdgmnE4_cwasu3GHqSX_PiZsHiflU9r_F9ryXfkAvskqMatu91AcE9x3YIAClEyVZvk6It3XHzwCdUk9oikD7jY1Gh02di2LBSg8IEzCahfc1sY0IiM-GBDv9AY07ldZTvQlIVy-jX-vAzqFbNa3kOm1vlvt5vcJoYHqatQS_OZZtYF-03ZwVzBlpLVP6BvvOo14CKlI_dov561hTwK4vryM3wjOInUMCVnfPcCD-sNOyEvj" alt="Gazi Paşa Blv. No: 88" class="w-16 h-16 rounded-md object-cover shrink-0 bg-surface-container">
+            <div class="flex-1 min-w-0 flex flex-col gap-xs">
+              <h3 class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">Gazi Paşa Blv. No: 88</h3>
+              <p class="font-body text-body-sm text-on-surface-variant truncate tabular-nums" data-design-text-token="body-sm">12 Ara 2026, 09:15</p>
+              <span class="inline-flex items-center gap-xs w-fit px-sm py-xs rounded-full bg-critical-container text-on-critical-container font-label text-body-sm font-bold" data-design-text-token="body-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">dangerous</span>
+                <span>KIRMIZI</span>
+              </span>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant text-[22px] shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar (Identical Shell to Home) -->
+    <nav aria-label="Ana gezinme" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface border-t border-outline-variant px-md py-sm z-20">
+      <div class="grid grid-cols-3 gap-xs">
+        <a href="../ana-sayfa/AnaSayfa.html" class="min-h-[52px] flex flex-col items-center justify-center gap-xs rounded-md text-on-surface-variant hover:bg-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[24px]">home</span>
+          <span class="font-label text-body-sm" data-design-text-token="body-sm">Ana Sayfa</span>
+        </a>
+        <a href="../hasar-analizi/HasarAnalizi.html" class="min-h-[52px] flex flex-col items-center justify-center gap-xs rounded-md text-on-surface-variant hover:bg-surface-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[24px]">add_a_photo</span>
+          <span class="font-label text-body-sm" data-design-text-token="body-sm">Yeni Analiz</span>
+        </a>
+        <a href="../gecmis-ve-profil/GecmisVeProfil.html" aria-current="page" class="min-h-[52px] flex flex-col items-center justify-center gap-xs rounded-md text-primary">
+          <span class="material-symbols-outlined text-[24px]" style="font-variation-settings: &#39;FILL&#39; 1;">history</span>
+          <span class="font-label text-body-sm font-semibold" data-design-text-token="body-sm">Geçmiş &amp; Profil</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const chips = document.querySelectorAll('[data-filter]');
+      const reports = document.querySelectorAll('[data-report-status]');
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          const filter = chip.getAttribute('data-filter');
+          chips.forEach(function (c) {
+            c.setAttribute('aria-pressed', 'false');
+            c.className = 'inline-flex items-center justify-center min-h-[40px] px-lg py-xs rounded-full bg-surface text-on-surface border border-outline-variant font-label text-label-md shrink-0 hover:bg-surface-container transition-colors duration-state-change';
+          });
+          chip.setAttribute('aria-pressed', 'true');
+          chip.className = 'inline-flex items-center justify-center min-h-[40px] px-lg py-xs rounded-full bg-on-surface text-surface font-label text-label-md shrink-0 transition-colors duration-state-change';
+
+          reports.forEach(function (rep) {
+            const status = rep.getAttribute('data-report-status');
+            if (filter === 'all' || status === filter) {
+              rep.removeAttribute('hidden');
+            } else {
+              rep.setAttribute('hidden', '');
+            }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
