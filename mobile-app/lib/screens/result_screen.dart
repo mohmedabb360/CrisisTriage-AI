@@ -44,6 +44,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   late bool _isSaved = widget.isAlreadySaved;
   bool _isSaving = false;
+  bool _showBoxes = true;
 
   String _formatTurkishDate(DateTime date) {
     final month = _turkishMonths[date.month - 1];
@@ -317,6 +318,7 @@ Tavsiye: ${result.recommendation}
         File(filePath).existsSync();
     final hasLabel = result.buildingLabel != null &&
         result.buildingLabel!.trim().isNotEmpty;
+    final hasBboxes = result.aiDetections.any((d) => d.hasValidBbox);
 
     final maxConfidence = result.aiDetections.isEmpty
         ? null
@@ -331,120 +333,181 @@ Tavsiye: ${result.recommendation}
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 240,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (hasFile)
-                    Image.file(
-                      File(filePath),
-                      fit: BoxFit.cover,
-                    )
-                  else
-                    Container(
-                      color: const Color(0xFFF1F5F9),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.apartment_rounded,
-                            size: 44,
-                            color: AppColors.secondaryText,
+            GestureDetector(
+              onTap: hasFile
+                  ? () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => _FullscreenAnnotatedPhotoScreen(
+                            imagePath: filePath,
+                            detections: result.aiDetections,
+                            imageWidth: result.imageWidth,
+                            imageHeight: result.imageHeight,
+                            initialShowBoxes: _showBoxes,
                           ),
-                          SizedBox(height: 8),
-                          Text(
-                            'Fotoğraf önizlemesi mevcut değil',
-                            style: TextStyle(
-                              fontSize: 13,
+                        ),
+                      );
+                    }
+                  : null,
+              child: SizedBox(
+                height: 260,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (hasFile)
+                      _AnnotatedPhotoCanvas(
+                        imagePath: filePath,
+                        detections: result.aiDetections,
+                        imageWidth: result.imageWidth,
+                        imageHeight: result.imageHeight,
+                        showBoxes: _showBoxes && hasBboxes,
+                      )
+                    else
+                      Container(
+                        color: const Color(0xFFF1F5F9),
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.apartment_rounded,
+                              size: 44,
                               color: AppColors.secondaryText,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (hasLabel)
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      right: 12,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryText.withValues(alpha: 0.78),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.location_on_outlined,
-                                size: 14,
-                                color: Colors.white,
+                            SizedBox(height: 8),
+                            Text(
+                              'Fotoğraf önizlemesi mevcut değil',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.secondaryText,
                               ),
-                              const SizedBox(width: 4),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (hasLabel || hasFile)
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        right: 10,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (hasLabel)
                               Flexible(
-                                child: Text(
-                                  result.buildingLabel!.trim(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
                                   ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryText
+                                        .withValues(alpha: 0.78),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.location_on_outlined,
+                                        size: 14,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          result.buildingLabel!.trim(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            if (hasFile) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryText
+                                      .withValues(alpha: 0.78),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.fullscreen,
+                                      size: 15,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(width: 3),
+                                    Text(
+                                      'Tam Ekran',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
-                          ),
+                          ],
                         ),
                       ),
-                    ),
-                  if (result.aiDetections.isNotEmpty)
-                    Positioned(
-                      left: 12,
-                      right: 12,
-                      bottom: 12,
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: result.aiDetections.take(3).map((det) {
-                          final severity = _severityColors(det.damageType);
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: severity.chipBg,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: severity.border),
-                            ),
-                            child: Text(
-                              '${det.damageType} %${det.confidencePercent}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: severity.chipFg,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+                    if (result.aiDetections.isNotEmpty && !hasBboxes)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 12,
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: result.aiDetections.take(3).map((det) {
+                            final severity = _severityColors(det.damageType);
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
                               ),
-                            ),
-                          );
-                        }).toList(),
+                              decoration: BoxDecoration(
+                                color: severity.chipBg,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: severity.border),
+                              ),
+                              child: Text(
+                                '${det.damageType} %${det.confidencePercent}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: severity.chipFg,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: const BoxDecoration(
                 color: AppColors.surface,
                 border: Border(
@@ -452,27 +515,49 @@ Tavsiye: ${result.recommendation}
                 ),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Model: YOLOv8',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF283044),
+                  Expanded(
+                    child: Text(
+                      maxConfidence != null
+                          ? 'Model: YOLOv8 • Güven: %$maxConfidence'
+                          : 'Model: YOLOv8 • Tespit: 0',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF283044),
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                  Text(
-                    maxConfidence != null
-                        ? 'Güven: %$maxConfidence'
-                        : 'Tespit: 0',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryText,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  if (hasBboxes)
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _showBoxes = !_showBoxes;
+                        });
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.emergencyRed,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(0, 34),
+                      ),
+                      icon: Icon(
+                        _showBoxes
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 16,
+                      ),
+                      label: Text(
+                        _showBoxes ? 'Kutuları Gizle' : 'Kutuları Göster',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -922,6 +1007,237 @@ class _FindingTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AnnotatedPhotoCanvas extends StatelessWidget {
+  const _AnnotatedPhotoCanvas({
+    required this.imagePath,
+    required this.detections,
+    required this.imageWidth,
+    required this.imageHeight,
+    required this.showBoxes,
+  });
+
+  final String imagePath;
+  final List<AiDetection> detections;
+  final int? imageWidth;
+  final int? imageHeight;
+  final bool showBoxes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.primaryText,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.file(
+            File(imagePath),
+            fit: BoxFit.contain,
+            width: double.infinity,
+            height: double.infinity,
+          ),
+          if (showBoxes)
+            CustomPaint(
+              painter: _BoundingBoxPainter(
+                detections: detections,
+                imageWidth: imageWidth,
+                imageHeight: imageHeight,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BoundingBoxPainter extends CustomPainter {
+  const _BoundingBoxPainter({
+    required this.detections,
+    required this.imageWidth,
+    required this.imageHeight,
+  });
+
+  final List<AiDetection> detections;
+  final int? imageWidth;
+  final int? imageHeight;
+
+  Color _colorForDamage(String damageType) {
+    final lower = damageType.toLowerCase();
+    if (lower.contains('major') || lower.contains('severe')) {
+      return AppColors.criticalRed;
+    }
+    if (lower.contains('moderate') || lower.contains('crack')) {
+      return AppColors.cautionAmber;
+    }
+    return const Color(0xFF38BDF8);
+  }
+
+  Rect _fittedImageRect(Size canvasSize) {
+    if (imageWidth == null ||
+        imageHeight == null ||
+        imageWidth! <= 0 ||
+        imageHeight! <= 0) {
+      return Offset.zero & canvasSize;
+    }
+
+    final fitted = applyBoxFit(
+      BoxFit.contain,
+      Size(imageWidth!.toDouble(), imageHeight!.toDouble()),
+      canvasSize,
+    );
+    final dest = fitted.destination;
+    final dx = (canvasSize.width - dest.width) / 2;
+    final dy = (canvasSize.height - dest.height) / 2;
+    return Rect.fromLTWH(dx, dy, dest.width, dest.height);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final imageRect = _fittedImageRect(size);
+
+    for (final det in detections) {
+      if (!det.hasValidBbox) continue;
+      final bbox = det.bbox!;
+      final x1 = bbox[0].clamp(0.0, 1.0);
+      final y1 = bbox[1].clamp(0.0, 1.0);
+      final x2 = bbox[2].clamp(0.0, 1.0);
+      final y2 = bbox[3].clamp(0.0, 1.0);
+
+      final rect = Rect.fromLTRB(
+        imageRect.left + x1 * imageRect.width,
+        imageRect.top + y1 * imageRect.height,
+        imageRect.left + x2 * imageRect.width,
+        imageRect.top + y2 * imageRect.height,
+      );
+
+      final color = _colorForDamage(det.damageType);
+
+      final fillPaint = Paint()
+        ..color = color.withValues(alpha: 0.14)
+        ..style = PaintingStyle.fill;
+      final strokePaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4;
+
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+      canvas.drawRRect(rrect, fillPaint);
+      canvas.drawRRect(rrect, strokePaint);
+
+      final labelText = '${det.damageType} %${det.confidencePercent}';
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: labelText,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout(maxWidth: (size.width - 16).clamp(60.0, size.width));
+
+      final tagWidth = textPainter.width + 12;
+      final tagHeight = textPainter.height + 6;
+      final tagLeft = rect.left.clamp(
+        4.0,
+        (size.width - tagWidth - 4).clamp(4.0, size.width),
+      );
+      final preferredTop = rect.top - tagHeight - 2;
+      final tagTop = preferredTop >= 4
+          ? preferredTop
+          : (rect.top + 4).clamp(4.0, size.height - tagHeight - 4);
+
+      final tagRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(tagLeft, tagTop, tagWidth, tagHeight),
+        const Radius.circular(5),
+      );
+      canvas.drawRRect(
+        tagRect,
+        Paint()..color = color.withValues(alpha: 0.94),
+      );
+      textPainter.paint(canvas, Offset(tagLeft + 6, tagTop + 3));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BoundingBoxPainter oldDelegate) {
+    return oldDelegate.detections != detections ||
+        oldDelegate.imageWidth != imageWidth ||
+        oldDelegate.imageHeight != imageHeight;
+  }
+}
+
+class _FullscreenAnnotatedPhotoScreen extends StatefulWidget {
+  const _FullscreenAnnotatedPhotoScreen({
+    required this.imagePath,
+    required this.detections,
+    required this.imageWidth,
+    required this.imageHeight,
+    required this.initialShowBoxes,
+  });
+
+  final String imagePath;
+  final List<AiDetection> detections;
+  final int? imageWidth;
+  final int? imageHeight;
+  final bool initialShowBoxes;
+
+  @override
+  State<_FullscreenAnnotatedPhotoScreen> createState() =>
+      _FullscreenAnnotatedPhotoScreenState();
+}
+
+class _FullscreenAnnotatedPhotoScreenState
+    extends State<_FullscreenAnnotatedPhotoScreen> {
+  late bool _showBoxes = widget.initialShowBoxes;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasBboxes = widget.detections.any((d) => d.hasValidBbox);
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: const Text('Fotoğraf İnceleme'),
+        actions: [
+          if (hasBboxes)
+            TextButton.icon(
+              onPressed: () {
+                setState(() {
+                  _showBoxes = !_showBoxes;
+                });
+              },
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              icon: Icon(
+                _showBoxes
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 18,
+              ),
+              label: Text(_showBoxes ? 'Gizle' : 'Göster'),
+            ),
+        ],
+      ),
+      body: InteractiveViewer(
+        minScale: 1.0,
+        maxScale: 4.0,
+        child: Center(
+          child: _AnnotatedPhotoCanvas(
+            imagePath: widget.imagePath,
+            detections: widget.detections,
+            imageWidth: widget.imageWidth,
+            imageHeight: widget.imageHeight,
+            showBoxes: _showBoxes && hasBboxes,
+          ),
+        ),
       ),
     );
   }

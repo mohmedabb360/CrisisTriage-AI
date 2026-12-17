@@ -3,18 +3,43 @@ class AiDetection {
   const AiDetection({
     required this.damageType,
     required this.confidence,
+    this.bbox,
   });
 
   final String damageType;
   final double confidence;
 
+  /// Normalize edilmiş [x1, y1, x2, y2] koordinatları (0.0 - 1.0 arası).
+  final List<double>? bbox;
+
+  bool get hasValidBbox => bbox != null && bbox!.length == 4;
+
   /// Güven oranını 0-100 arası tam sayı yüzdeye çevirir.
   int get confidencePercent => (confidence * 100).round();
 
   factory AiDetection.fromJson(Map<String, dynamic> json) {
+    final rawBbox = json['bbox'];
+    List<double>? parsedBbox;
+    if (rawBbox is List && rawBbox.length == 4) {
+      final values = <double>[];
+      var valid = true;
+      for (final entry in rawBbox) {
+        if (entry is num) {
+          values.add(entry.toDouble());
+        } else {
+          valid = false;
+          break;
+        }
+      }
+      if (valid) {
+        parsedBbox = values;
+      }
+    }
+
     return AiDetection(
       damageType: (json['damage_type'] ?? '').toString(),
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
+      bbox: parsedBbox,
     );
   }
 
@@ -22,6 +47,7 @@ class AiDetection {
     return {
       'damage_type': damageType,
       'confidence': confidence,
+      if (bbox != null) 'bbox': bbox,
     };
   }
 }
@@ -70,6 +96,8 @@ class TriageResult {
     required this.createdAt,
     this.imagePath,
     this.buildingLabel,
+    this.imageWidth,
+    this.imageHeight,
   });
 
   final String id;
@@ -80,6 +108,8 @@ class TriageResult {
   final DateTime createdAt;
   final String? imagePath;
   final String? buildingLabel;
+  final int? imageWidth;
+  final int? imageHeight;
 
   bool get isRed => triageCode == 'RED';
   bool get isYellow => triageCode == 'YELLOW';
@@ -122,6 +152,8 @@ class TriageResult {
       createdAt: parsedCreatedAt,
       imagePath: imagePath ?? json['image_path']?.toString(),
       buildingLabel: buildingLabel ?? json['building_label']?.toString(),
+      imageWidth: (json['image_width'] as num?)?.toInt(),
+      imageHeight: (json['image_height'] as num?)?.toInt(),
     );
   }
 
@@ -135,6 +167,8 @@ class TriageResult {
       'created_at': createdAt.toIso8601String(),
       'image_path': imagePath,
       'building_label': buildingLabel,
+      if (imageWidth != null) 'image_width': imageWidth,
+      if (imageHeight != null) 'image_height': imageHeight,
     };
   }
 
@@ -147,6 +181,8 @@ class TriageResult {
     DateTime? createdAt,
     String? imagePath,
     String? buildingLabel,
+    int? imageWidth,
+    int? imageHeight,
   }) {
     return TriageResult(
       id: id ?? this.id,
@@ -157,6 +193,8 @@ class TriageResult {
       createdAt: createdAt ?? this.createdAt,
       imagePath: imagePath ?? this.imagePath,
       buildingLabel: buildingLabel ?? this.buildingLabel,
+      imageWidth: imageWidth ?? this.imageWidth,
+      imageHeight: imageHeight ?? this.imageHeight,
     );
   }
 }
