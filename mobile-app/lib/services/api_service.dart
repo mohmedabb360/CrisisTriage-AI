@@ -65,6 +65,8 @@ class ApiService {
     required bool xCracks,
     required bool buildingTilted,
     String? buildingLabel,
+    double? latitude,
+    double? longitude,
   }) async {
     try {
       final request = http.MultipartRequest('POST', _uri('/analyze'));
@@ -98,6 +100,8 @@ class ApiService {
         jsonData,
         imagePath: imageFile.path,
         buildingLabel: buildingLabel,
+        latitude: latitude,
+        longitude: longitude,
       );
     } on ApiException {
       rethrow;
