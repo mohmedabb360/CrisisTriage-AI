@@ -55,4 +55,11 @@ When reaching **Phase 4** (live backend testing on a real Android phone over USB
 - [x] **Phase 3:** Home Dashboard & Bottom Navigation (`home_screen.dart`) — merged to `main`
 - [x] **Phase 4:** Assessment Screen (`assessment_screen.dart` + `image_picker` + `api_service.dart`) — merged to `main`
 - [x] **Phase 5:** Result Screen (`result_screen.dart` + save to history) — merged to `main`
-- [ ] **Phase 6:** History & Profile Screen (`history_profile_screen.dart` + filtering) — branch `feat/phase-6-history`
+- [x] **Phase 6:** History & Profile Screen (`history_profile_screen.dart` + filtering) — merged to `main` (`v1.0.0`)
+
+### v2.0 Enhancements Roadmap (One Branch per Phase)
+- [ ] **Phase 7 (`feat/phase-7-bbox-ai`):** Real YOLOv8 Bounding Boxes (backend normalized `bbox` + Flutter overlay in `ResultScreen`)
+- [ ] **Phase 8 (`feat/phase-8-gps-share-pdf`):** Real GPS coordinates + Google Maps link + native share (`share_plus`) + PDF report export
+- [ ] **Phase 9 (`feat/phase-9-ui-polish`):** Custom typography (`Red Hat Text` / `Instrument Sans` / `Red Hat Mono`), custom app icon, splash screen & UI polish
+- [ ] **Phase 10 (`feat/phase-10-backend-auth-db`):** Real Auth & Database (FastAPI + SQLite + password hashing/JWT, or Firebase based on user preference)
+- [ ] **Phase 11 (`feat/phase-11-cloud-deploy`):** Cloud deployment package (Dockerfile + Hugging Face Spaces config) + switch app `api_service.dart` to live HTTPS URL
