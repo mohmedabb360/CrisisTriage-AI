@@ -6,6 +6,7 @@ import '../models/triage_result.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import 'assessment_screen.dart';
+import 'history_profile_screen.dart';
 import 'result_screen.dart';
 
 /// CrisisTriage-AI ana kabuk ekranı (Ana Sayfa + Alt Gezinme Çubuğu).
@@ -70,6 +71,11 @@ class _HomeScreenState extends State<HomeScreen> {
     await _loadHistory();
   }
 
+  Future<void> _handleDeleteReport(String reportId) async {
+    await _storageService.deleteInspectionResult(reportId);
+    await _loadHistory();
+  }
+
   String _formatTurkishDate(DateTime date) {
     final month = _turkishMonths[date.month - 1];
     final hour = date.hour.toString().padLeft(2, '0');
@@ -88,17 +94,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  String _initials(String fullName) {
-    final parts = fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return 'CT';
-    if (parts.length == 1) return parts.first[0].toUpperCase();
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -111,7 +106,13 @@ class _HomeScreenState extends State<HomeScreen> {
             onBackToHome: () => _selectTab(0),
             onAnalysisCompleted: _handleAnalysisCompleted,
           ),
-          _buildHistoryProfilePlaceholderTab(),
+          HistoryProfileScreen(
+            session: widget.session,
+            history: _history,
+            onRefresh: _loadHistory,
+            onDeleteReport: _handleDeleteReport,
+            onLogout: widget.onLogout,
+          ),
         ],
       ),
       bottomNavigationBar: _buildBottomNav(),
@@ -637,136 +638,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-  Widget _buildHistoryProfilePlaceholderTab() {
-    return SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                border: Border.all(color: const Color(0xFFCBD5E1)),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primaryText.withValues(alpha: 0.06),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: const Color(0xFFFFEDEA),
-                        child: Text(
-                          _initials(widget.session.fullName),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.emergencyRed,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.session.fullName,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primaryText,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFEDEA),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                widget.session.role,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.emergencyRed,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Divider(),
-                  _ProfileInfoRow(
-                    icon: Icons.mail_outline,
-                    label: 'E-posta',
-                    value: widget.session.email,
-                  ),
-                  if (widget.session.phone.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    _ProfileInfoRow(
-                      icon: Icons.call_outlined,
-                      label: 'Telefon',
-                      value: widget.session.phone,
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  _ProfileInfoRow(
-                    icon: Icons.analytics_outlined,
-                    label: 'Toplam Kayıtlı Analiz',
-                    value: '${_history.length}',
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text(
-                      "Filtrelenebilir geçmiş listesi Faz 6'da bu ekrana eklenecektir.",
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF283044),
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    height: 52,
-                    child: ElevatedButton.icon(
-                      onPressed: widget.onLogout,
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Çıkış Yap'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _StatCard extends StatelessWidget {
@@ -881,45 +752,6 @@ class _TriagePill extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ProfileInfoRow extends StatelessWidget {
-  const _ProfileInfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: AppColors.secondaryText),
-        const SizedBox(width: 8),
-        Text(
-          '$label: ',
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppColors.secondaryText,
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.primaryText,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

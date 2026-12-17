@@ -262,4 +262,13 @@ class LocalStorageService {
     final encoded = jsonEncode(updated.map((item) => item.toJson()).toList());
     await prefs.setString(_historyKey, encoded);
   }
+
+  /// Belirtilen kimliğe sahip analiz kaydını yerel geçmişten siler.
+  Future<void> deleteInspectionResult(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final current = await getInspectionHistory();
+    final updated = current.where((item) => item.id != id).toList();
+    final encoded = jsonEncode(updated.map((item) => item.toJson()).toList());
+    await prefs.setString(_historyKey, encoded);
+  }
 }
