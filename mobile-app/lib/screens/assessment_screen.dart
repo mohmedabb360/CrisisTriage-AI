@@ -15,10 +15,12 @@ class AssessmentScreen extends StatefulWidget {
     super.key,
     required this.onBackToHome,
     required this.onAnalysisCompleted,
+    this.accessToken,
   });
 
   final VoidCallback onBackToHome;
   final ValueChanged<TriageResult> onAnalysisCompleted;
+  final String? accessToken;
 
   @override
   State<AssessmentScreen> createState() => _AssessmentScreenState();
@@ -125,6 +127,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         buildingLabel: label.isEmpty ? null : label,
         latitude: _latitude,
         longitude: _longitude,
+        accessToken: widget.accessToken,
       );
 
       if (!mounted) return;
@@ -133,6 +136,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
           builder: (_) => ResultScreen(
             result: result,
             isAlreadySaved: false,
+            accessToken: widget.accessToken,
             onReportSaved: () => widget.onAnalysisCompleted(result),
           ),
         ),
