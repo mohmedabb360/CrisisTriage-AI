@@ -1,6 +1,6 @@
 from fastapi import FastAPI, File, UploadFile, Form
 from ultralytics import YOLO
-from PIL import Image
+from PIL import Image, ImageOps
 import io
 
 app = FastAPI(title="CrisisTriage-AI API", version="1.0")
@@ -20,9 +20,10 @@ async def analyze_building(
     x_cracks: bool = Form(False),         # هل توجد شروخ متقاطعة (X)؟
     building_tilted: bool = Form(False)   # هل يوجد ميلان واضح بالمبنى؟
 ):
-    # 2. قراءة الصورة المرفوعة وتحويلها لصيغة يفهمها النموذج
+    # 2. قراءة الصورة المرفوعة وتصحيح اتجاه EXIF وتحويلها لصيغة يفهمها النموذج
     image_bytes = await image.read()
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
+    img_width, img_height = img.size
 
     # 3. تشغيل نموذج الذكاء الاصطناعي على الصورة
     results = model.predict(img, conf=0.25)
@@ -37,10 +38,12 @@ async def analyze_building(
             cls_id = int(box.cls[0])
             class_name = model.names[cls_id]
             confidence = round(float(box.conf[0]), 2)
-            
+            xyxyn = [round(float(v), 4) for v in box.xyxyn[0].tolist()]
+
             detections.append({
                 "damage_type": class_name,
-                "confidence": confidence
+                "confidence": confidence,
+                "bbox": xyxyn
             })
 
             # فحص شدة الضرر المكتشف بالصورة
@@ -65,6 +68,8 @@ async def analyze_building(
     return {
         "triage_code": triage_code,
         "recommendation": recommendation,
+        "image_width": img_width,
+        "image_height": img_height,
         "ai_detections": detections,
         "survey_summary": {
             "door_jammed": door_jammed,
