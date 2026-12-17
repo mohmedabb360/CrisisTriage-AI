@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 
@@ -29,6 +30,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _storageService = LocalStorageService();
+  final _apiService = ApiService();
 
   String _selectedRole = 'İnşaat Mühendisi';
   bool _obscurePassword = true;
@@ -54,27 +56,64 @@ class _SignupScreenState extends State<SignupScreen> {
       _errorMessage = null;
     });
 
-    final result = await _storageService.registerUser(
-      fullName: _fullNameController.text,
-      email: _emailController.text,
-      phone: _phoneController.text,
-      role: _selectedRole,
-      password: _passwordController.text,
-    );
+    try {
+      final session = await _apiService.register(
+        fullName: _fullNameController.text,
+        email: _emailController.text,
+        phone: _phoneController.text,
+        role: _selectedRole,
+        password: _passwordController.text,
+      );
+      await _storageService.saveActiveSession(session);
+      await _storageService.mirrorRegisteredAccount(
+        session: session,
+        password: _passwordController.text,
+      );
 
-    if (!mounted) return;
-
-    setState(() {
-      _isSubmitting = false;
-    });
-
-    if (result.isSuccess && result.session != null) {
-      widget.onAuthSuccess(result.session!);
-    } else {
+      if (!mounted) return;
       setState(() {
-        _errorMessage =
-            result.errorMessage ?? 'Kayıt oluşturulamadı. Lütfen tekrar deneyin.';
+        _isSubmitting = false;
       });
+      widget.onAuthSuccess(session);
+    } on ApiException catch (e) {
+      if (e.statusCode != null) {
+        if (!mounted) return;
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = e.message;
+        });
+        return;
+      }
+
+      // Sunucu çevrimdışıysa yerel kayıt ile devam et.
+      final localResult = await _storageService.registerUser(
+        fullName: _fullNameController.text,
+        email: _emailController.text,
+        phone: _phoneController.text,
+        role: _selectedRole,
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+      });
+
+      if (localResult.isSuccess && localResult.session != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Sunucuya ulaşılamadı — hesap yerel olarak oluşturuldu.',
+            ),
+          ),
+        );
+        widget.onAuthSuccess(localResult.session!);
+      } else {
+        setState(() {
+          _errorMessage = localResult.errorMessage ??
+              'Kayıt oluşturulamadı. Lütfen tekrar deneyin.';
+        });
+      }
     }
   }
 

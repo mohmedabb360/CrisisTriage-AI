@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
+import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import 'assessment_screen.dart';
@@ -41,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   final _storageService = LocalStorageService();
+  final _apiService = ApiService();
 
   int _currentIndex = 0;
   List<TriageResult> _history = [];
@@ -53,12 +55,48 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadHistory() async {
-    final items = await _storageService.getInspectionHistory();
+    final localItems = await _storageService.getInspectionHistory();
     if (!mounted) return;
     setState(() {
-      _history = items;
+      _history = localItems;
       _isLoadingHistory = false;
     });
+
+    final token = widget.session.accessToken;
+    if (token == null || token.isEmpty) return;
+
+    try {
+      final remoteItems = await _apiService.fetchReports(token);
+      final localById = {for (final item in localItems) item.id: item};
+
+      // Sunucu kayıtlarını yerel fotoğraf yollarıyla birleştir.
+      final merged = <TriageResult>[];
+      final seenIds = <String>{};
+
+      for (final remote in remoteItems) {
+        final localMatch = localById[remote.id];
+        merged.add(
+          remote.copyWith(imagePath: localMatch?.imagePath),
+        );
+        seenIds.add(remote.id);
+      }
+
+      for (final local in localItems) {
+        if (!seenIds.contains(local.id)) {
+          merged.add(local);
+        }
+      }
+
+      merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      await _storageService.replaceInspectionHistory(merged);
+
+      if (!mounted) return;
+      setState(() {
+        _history = merged;
+      });
+    } catch (_) {
+      // Sunucuya erişilemezse yerel önbellek gösterilmeye devam eder.
+    }
   }
 
   void _selectTab(int index) {
@@ -73,6 +111,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _handleDeleteReport(String reportId) async {
     await _storageService.deleteInspectionResult(reportId);
+    final token = widget.session.accessToken;
+    if (token != null && token.isNotEmpty) {
+      try {
+        await _apiService.deleteReport(reportId, token);
+      } catch (_) {
+        // Çevrimdışıysa yerel silme yeterlidir.
+      }
+    }
     await _loadHistory();
   }
 
@@ -105,6 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
           AssessmentScreen(
             onBackToHome: () => _selectTab(0),
             onAnalysisCompleted: _handleAnalysisCompleted,
+            accessToken: widget.session.accessToken,
           ),
           HistoryProfileScreen(
             session: widget.session,

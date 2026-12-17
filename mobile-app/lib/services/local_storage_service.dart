@@ -12,6 +12,7 @@ class UserSession {
     required this.phone,
     required this.role,
     required this.isLoggedIn,
+    this.accessToken,
   });
 
   final String fullName;
@@ -19,6 +20,7 @@ class UserSession {
   final String phone;
   final String role;
   final bool isLoggedIn;
+  final String? accessToken;
 
   factory UserSession.fromJson(Map<String, dynamic> json) {
     return UserSession(
@@ -27,6 +29,7 @@ class UserSession {
       phone: (json['phone'] ?? '').toString(),
       role: (json['role'] ?? 'İnşaat Mühendisi').toString(),
       isLoggedIn: json['is_logged_in'] == true,
+      accessToken: json['access_token']?.toString(),
     );
   }
 
@@ -37,6 +40,8 @@ class UserSession {
       'phone': phone,
       'role': role,
       'is_logged_in': isLoggedIn,
+      if (accessToken != null && accessToken!.isNotEmpty)
+        'access_token': accessToken,
     };
   }
 
@@ -46,6 +51,7 @@ class UserSession {
     String? phone,
     String? role,
     bool? isLoggedIn,
+    String? accessToken,
   }) {
     return UserSession(
       fullName: fullName ?? this.fullName,
@@ -53,6 +59,7 @@ class UserSession {
       phone: phone ?? this.phone,
       role: role ?? this.role,
       isLoggedIn: isLoggedIn ?? this.isLoggedIn,
+      accessToken: accessToken ?? this.accessToken,
     );
   }
 }
@@ -76,6 +83,7 @@ class LocalStorageService {
   static const String _legacyAccountKey = 'registered_account';
   static const String _accountsKey = 'registered_accounts';
   static const String _historyKey = 'inspection_history';
+  static const String _serverUrlKey = 'server_base_url';
 
   String _normalizeEmail(String email) => email.trim().toLowerCase();
 
@@ -270,5 +278,68 @@ class LocalStorageService {
     final updated = current.where((item) => item.id != id).toList();
     final encoded = jsonEncode(updated.map((item) => item.toJson()).toList());
     await prefs.setString(_historyKey, encoded);
+  }
+
+  /// Yerel geçmiş listesini güncel eşleştirilmiş listeyle değiştirir.
+  Future<void> replaceInspectionHistory(List<TriageResult> items) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(items.map((item) => item.toJson()).toList());
+    await prefs.setString(_historyKey, encoded);
+  }
+
+  /// Aktif oturumu doğrudan kaydeder (sunucu giriş/kayıt sonrası).
+  Future<void> saveActiveSession(UserSession session) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_sessionKey, jsonEncode(session.toJson()));
+  }
+
+  /// Sunucu hesabını çevrimdışı giriş yedeği olarak yerel listeye yansıtır.
+  Future<void> mirrorRegisteredAccount({
+    required UserSession session,
+    required String password,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final normalizedEmail = _normalizeEmail(session.email);
+    final accounts = await _getRegisteredAccounts(prefs);
+    final filtered = accounts
+        .where(
+          (acc) =>
+              _normalizeEmail((acc['email'] ?? '').toString()) !=
+              normalizedEmail,
+        )
+        .toList();
+
+    filtered.add({
+      'full_name': session.fullName,
+      'email': normalizedEmail,
+      'phone': session.phone,
+      'role': session.role,
+      'password': password,
+    });
+    await prefs.setString(_accountsKey, jsonEncode(filtered));
+  }
+
+  /// Kayıtlı özel sunucu adresini okur (yoksa `null`).
+  Future<String?> getServerBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    final value = prefs.getString(_serverUrlKey)?.trim();
+    if (value == null || value.isEmpty) {
+      return null;
+    }
+    return value;
+  }
+
+  /// Özel sunucu adresini kaydeder veya boşsa sıfırlar.
+  Future<void> setServerBaseUrl(String? url) async {
+    final prefs = await SharedPreferences.getInstance();
+    var cleaned = (url ?? '').trim();
+    while (cleaned.endsWith('/')) {
+      cleaned = cleaned.substring(0, cleaned.length - 1);
+    }
+    if (cleaned.isEmpty) {
+      await prefs.remove(_serverUrlKey);
+    } else {
+      await prefs.setString(_serverUrlKey, cleaned);
+    }
   }
 }

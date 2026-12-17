@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/crisis_logo.dart';
@@ -23,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _storageService = LocalStorageService();
+  final _apiService = ApiService();
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
@@ -45,24 +47,59 @@ class _LoginScreenState extends State<LoginScreen> {
       _errorMessage = null;
     });
 
-    final result = await _storageService.login(
-      email: _emailController.text,
-      password: _passwordController.text,
-    );
+    try {
+      final session = await _apiService.login(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      await _storageService.saveActiveSession(session);
+      await _storageService.mirrorRegisteredAccount(
+        session: session,
+        password: _passwordController.text,
+      );
 
-    if (!mounted) return;
-
-    setState(() {
-      _isSubmitting = false;
-    });
-
-    if (result.isSuccess && result.session != null) {
-      widget.onAuthSuccess(result.session!);
-    } else {
+      if (!mounted) return;
       setState(() {
-        _errorMessage =
-            result.errorMessage ?? 'Giriş yapılamadı. Lütfen tekrar deneyin.';
+        _isSubmitting = false;
       });
+      widget.onAuthSuccess(session);
+    } on ApiException catch (e) {
+      // Sunucu aktif olarak reddettiyse (401 vb.) doğrudan hatayı göster.
+      if (e.statusCode != null) {
+        if (!mounted) return;
+        setState(() {
+          _isSubmitting = false;
+          _errorMessage = e.message;
+        });
+        return;
+      }
+
+      // Sunucu kapalı veya çevrimdışıysa yerel yedek oturum ile devam et.
+      final localResult = await _storageService.login(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+      });
+
+      if (localResult.isSuccess && localResult.session != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Sunucuya ulaşılamadı — çevrimdışı yerel oturum açıldı.',
+            ),
+          ),
+        );
+        widget.onAuthSuccess(localResult.session!);
+      } else {
+        setState(() {
+          _errorMessage = localResult.errorMessage ??
+              'Giriş yapılamadı. Lütfen tekrar deneyin.';
+        });
+      }
     }
   }
 

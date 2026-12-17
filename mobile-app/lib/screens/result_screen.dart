@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/triage_result.dart';
+import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/pdf_report_service.dart';
 import '../theme/app_theme.dart';
@@ -14,11 +15,13 @@ class ResultScreen extends StatefulWidget {
     super.key,
     required this.result,
     this.isAlreadySaved = false,
+    this.accessToken,
     this.onReportSaved,
   });
 
   final TriageResult result;
   final bool isAlreadySaved;
+  final String? accessToken;
   final VoidCallback? onReportSaved;
 
   @override
@@ -42,6 +45,7 @@ class _ResultScreenState extends State<ResultScreen> {
   ];
 
   final _storageService = LocalStorageService();
+  final _apiService = ApiService();
   final _pdfService = PdfReportService();
 
   late bool _isSaved = widget.isAlreadySaved;
@@ -76,6 +80,17 @@ class _ResultScreenState extends State<ResultScreen> {
 
     await _storageService.saveInspectionResult(widget.result);
 
+    var syncedRemote = false;
+    final token = widget.accessToken;
+    if (token != null && token.isNotEmpty) {
+      try {
+        await _apiService.saveReport(widget.result, token);
+        syncedRemote = true;
+      } catch (_) {
+        // Çevrimdışı durumda yerel kayıt korunur.
+      }
+    }
+
     if (!mounted) return;
 
     setState(() {
@@ -86,8 +101,12 @@ class _ResultScreenState extends State<ResultScreen> {
     widget.onReportSaved?.call();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Rapor yerel geçmişe kaydedildi.'),
+      SnackBar(
+        content: Text(
+          syncedRemote
+              ? 'Rapor cihaza ve sunucu veritabanına kaydedildi.'
+              : 'Rapor yerel geçmişe kaydedildi.',
+        ),
       ),
     );
   }
