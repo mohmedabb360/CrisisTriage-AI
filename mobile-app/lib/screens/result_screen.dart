@@ -1,10 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../models/triage_result.dart';
 import '../services/local_storage_service.dart';
+import '../services/pdf_report_service.dart';
 import '../theme/app_theme.dart';
 
 /// CrisisTriage-AI analiz sonucu ekranı (5._analiz_sonucu.html tasarımına uyumlu).
@@ -41,9 +42,11 @@ class _ResultScreenState extends State<ResultScreen> {
   ];
 
   final _storageService = LocalStorageService();
+  final _pdfService = PdfReportService();
 
   late bool _isSaved = widget.isAlreadySaved;
   bool _isSaving = false;
+  bool _isExportingPdf = false;
   bool _showBoxes = true;
 
   String _formatTurkishDate(DateTime date) {
@@ -113,11 +116,15 @@ class _ResultScreenState extends State<ResultScreen> {
     final surveyText =
         surveyItems.isEmpty ? 'Kritik belirti işaretlenmedi' : surveyItems.join(', ');
 
+    final gpsLine = result.hasLocation
+        ? '\nGPS: ${result.latitude!.toStringAsFixed(6)}, ${result.longitude!.toStringAsFixed(6)}\nHarita: ${result.googleMapsUrl}'
+        : '';
+
     final reportSummary = '''
 CrisisTriage-AI — Yapısal Hasar Raporu
 Rapor No: #TRJ-${_shortReportId(result.id)}
 Tarih: ${_formatTurkishDate(result.createdAt)}
-Bina / Konum: $label
+Bina / Konum: $label$gpsLine
 Durum: ${visuals.bannerTitle} (${visuals.bannerSubtitle})
 
 Yapay Zekâ (YOLOv8) Tespitleri:
@@ -129,16 +136,54 @@ Tavsiye: ${result.recommendation}
 '''
         .trim();
 
-    await Clipboard.setData(ClipboardData(text: reportSummary));
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Rapor özeti panoya kopyalandı. AFAD veya yetkili ekiplerle paylaşabilirsiniz.',
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: reportSummary,
+          subject: 'CrisisTriage-AI — #TRJ-${_shortReportId(result.id)}',
         ),
-      ),
-    );
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Paylaşım penceresi açılamadı.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _exportAndSharePdf() async {
+    if (_isExportingPdf) return;
+
+    setState(() {
+      _isExportingPdf = true;
+    });
+
+    try {
+      final pdfFile = await _pdfService.generateReportPdf(widget.result);
+      if (!mounted) return;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(pdfFile.path)],
+          text:
+              'CrisisTriage-AI Yapısal Hasar Raporu (#TRJ-${_shortReportId(widget.result.id)})',
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('PDF raporu oluşturulurken bir hata oluştu.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isExportingPdf = false;
+        });
+      }
+    }
   }
 
   @override
@@ -162,6 +207,10 @@ Tavsiye: ${result.recommendation}
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _buildStatusBanner(visuals),
+                        if (result.hasLocation) ...[
+                          const SizedBox(height: 12),
+                          _buildLocationChip(result),
+                        ],
                         const SizedBox(height: 16),
                         _buildPhotoCard(result),
                         const SizedBox(height: 16),
@@ -243,6 +292,37 @@ Tavsiye: ${result.recommendation}
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
+              Material(
+                color: AppColors.surface,
+                shape: const CircleBorder(
+                  side: BorderSide(color: Color(0xFFCBD5E1)),
+                ),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _isExportingPdf ? null : _exportAndSharePdf,
+                  child: Tooltip(
+                    message: 'PDF Raporu Paylaş',
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: _isExportingPdf
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.emergencyRed,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.picture_as_pdf_outlined,
+                              size: 20,
+                              color: AppColors.emergencyRed,
+                            ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -304,6 +384,45 @@ Tavsiye: ${result.recommendation}
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationChip(TriageResult result) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.my_location,
+            size: 18,
+            color: AppColors.emergencyRed,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'GPS: ${result.latitude!.toStringAsFixed(5)}, ${result.longitude!.toStringAsFixed(5)}',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primaryText,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const Text(
+            'Harita linki paylaşıma eklenir',
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.secondaryText,
             ),
           ),
         ],

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
 import '../services/api_service.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import 'result_screen.dart';
 
@@ -26,9 +27,13 @@ class AssessmentScreen extends StatefulWidget {
 class _AssessmentScreenState extends State<AssessmentScreen> {
   final _picker = ImagePicker();
   final _apiService = ApiService();
+  final _locationService = LocationService();
   final _buildingLabelController = TextEditingController();
 
   File? _selectedImage;
+  double? _latitude;
+  double? _longitude;
+  bool _isFetchingLocation = false;
   bool _doorJammed = false;
   bool _rebarVisible = false;
   bool _xCracks = false;
@@ -40,6 +45,36 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
   void dispose() {
     _buildingLabelController.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchLocation() async {
+    if (_isFetchingLocation) return;
+
+    setState(() {
+      _isFetchingLocation = true;
+    });
+
+    final result = await _locationService.getCurrentLocation();
+
+    if (!mounted) return;
+
+    setState(() {
+      _isFetchingLocation = false;
+      if (result.isSuccess) {
+        _latitude = result.latitude;
+        _longitude = result.longitude;
+        if (_buildingLabelController.text.trim().isEmpty) {
+          _buildingLabelController.text =
+              'GPS (${result.latitude!.toStringAsFixed(4)}, ${result.longitude!.toStringAsFixed(4)})';
+        }
+      }
+    });
+
+    if (!result.isSuccess && result.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.errorMessage!)),
+      );
+    }
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -88,6 +123,8 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         xCracks: _xCracks,
         buildingTilted: _buildingTilted,
         buildingLabel: label.isEmpty ? null : label,
+        latitude: _latitude,
+        longitude: _longitude,
       );
 
       if (!mounted) return;
@@ -230,15 +267,49 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Bina / Konum Adı (İsteğe Bağlı)',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primaryText,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Bina / Konum Adı (İsteğe Bağlı)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryText,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _isFetchingLocation ? null : _fetchLocation,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.emergencyRed,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  minimumSize: const Size(0, 34),
+                ),
+                icon: _isFetchingLocation
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.emergencyRed,
+                        ),
+                      )
+                    : const Icon(Icons.my_location, size: 16),
+                label: Text(
+                  _isFetchingLocation ? 'Alınıyor...' : 'GPS Al',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           TextField(
             controller: _buildingLabelController,
             textCapitalization: TextCapitalization.words,
@@ -272,6 +343,50 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
               ),
             ),
           ),
+          if (_latitude != null && _longitude != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFC5FFC8),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.gps_fixed,
+                    size: 14,
+                    color: Color(0xFF003914),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'GPS: ${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF003914),
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _latitude = null;
+                        _longitude = null;
+                      });
+                    },
+                    child: const Icon(
+                      Icons.close,
+                      size: 15,
+                      color: Color(0xFF003914),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -98,6 +98,8 @@ class TriageResult {
     this.buildingLabel,
     this.imageWidth,
     this.imageHeight,
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -110,15 +112,23 @@ class TriageResult {
   final String? buildingLabel;
   final int? imageWidth;
   final int? imageHeight;
+  final double? latitude;
+  final double? longitude;
 
   bool get isRed => triageCode == 'RED';
   bool get isYellow => triageCode == 'YELLOW';
   bool get isGreen => triageCode == 'GREEN';
+  bool get hasLocation => latitude != null && longitude != null;
+  String? get googleMapsUrl => hasLocation
+      ? 'https://maps.google.com/?q=${latitude!.toStringAsFixed(6)},${longitude!.toStringAsFixed(6)}'
+      : null;
 
   factory TriageResult.fromJson(
     Map<String, dynamic> json, {
     String? imagePath,
     String? buildingLabel,
+    double? latitude,
+    double? longitude,
   }) {
     final rawDetections = json['ai_detections'];
     final detections = rawDetections is List
@@ -154,6 +164,8 @@ class TriageResult {
       buildingLabel: buildingLabel ?? json['building_label']?.toString(),
       imageWidth: (json['image_width'] as num?)?.toInt(),
       imageHeight: (json['image_height'] as num?)?.toInt(),
+      latitude: latitude ?? (json['latitude'] as num?)?.toDouble(),
+      longitude: longitude ?? (json['longitude'] as num?)?.toDouble(),
     );
   }
 
@@ -169,6 +181,8 @@ class TriageResult {
       'building_label': buildingLabel,
       if (imageWidth != null) 'image_width': imageWidth,
       if (imageHeight != null) 'image_height': imageHeight,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
     };
   }
 
@@ -183,6 +197,8 @@ class TriageResult {
     String? buildingLabel,
     int? imageWidth,
     int? imageHeight,
+    double? latitude,
+    double? longitude,
   }) {
     return TriageResult(
       id: id ?? this.id,
@@ -195,6 +211,8 @@ class TriageResult {
       buildingLabel: buildingLabel ?? this.buildingLabel,
       imageWidth: imageWidth ?? this.imageWidth,
       imageHeight: imageHeight ?? this.imageHeight,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 }
