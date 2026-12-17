@@ -39,6 +39,7 @@ def _resolve_model_path() -> str:
 
     base_dir = Path(__file__).resolve().parent
     candidates = [
+        base_dir / "best.pt",
         base_dir.parent / "ai-model" / "best.pt",
         base_dir / "ai-model" / "best.pt",
     ]

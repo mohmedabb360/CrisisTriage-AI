@@ -1,30 +1,36 @@
-# دليل رفع السيرفر على السحابة مجاناً (Hugging Face Spaces)
+# دليل رفع السيرفر مجاناً على Hugging Face Spaces (خيار Gradio SDK)
 
-بعد رفع السيرفر على Hugging Face Spaces، ستتمكن من فتح تطبيق **CrisisTriage-AI** من جوالك من أي مكان عبر الإنترنت (Wi-Fi أو بيانات الهاتف) **بدون تشغيل اللابتوب وبدون كابل USB وبدون أي أوامر `adb`**.
+بعد رفع السيرفر على **Hugging Face Spaces**، سيعمل تطبيق **CrisisTriage-AI** على جوالك من أي مكان عبر الإنترنت (Wi-Fi أو بيانات الهاتف) **بدون تشغيل اللابتوب وبدون كابل USB وبدون أي أوامر `adb`**.
 
 ---
 
 ## الخطوات السريعة (3 دقائق فقط)
 
-1. أنشئ حساباً مجانياً (أو سجّل دخولك) على [huggingface.co](https://huggingface.co).
-2. اضغط **New Space** (من القائمة العلوية `+ New` ← `Space`):
+1. سجّل دخولك على [huggingface.co](https://huggingface.co) واضغط **New Space** (`+ New` ← `Space`):
    - **Space name:** مثلاً `crisistriage-ai-api`
    - **License:** `mit`
-   - **Select the Space SDK:** اختر **`Docker`** ← **`Blank`**
-   - **Space hardware:** `CPU basic (2 vCPU, 16 GB RAM)` (**مجاني تماماً**)
+   - **Select the Space SDK:** اختر **`Gradio`** ← **`Blank`** *(مجاني تماماً)*
+   - **Space hardware:** اترك الخيار المجاني المتاح (`CPU Basic` أو `ZeroGPU Free`)
    - اضغط **Create Space**.
-3. ارفع الملفات التالية من مجلد المشروع إلى الـ Space (من تبويب **Files** ← **Add file** ← **Upload files**، أو عبر `git push`):
-   - `Dockerfile` (الموجود في المجلد الرئيسي للمشروع)
+
+2. في صفحة الـ Space، افتح تبويب **`Files`** ← **`+ Contribute`** / **`Add file`** ← **`Upload files`**.
+
+3. ارفع هذه **الملفات الستة** مباشرة في جذر الـ Space (بدون إنشاء أي مجلدات):
+   - `hf-space/app.py`
+   - `hf-space/requirements.txt`
+   - `hf-space/packages.txt`
    - `backend/main.py`
    - `backend/database.py`
-   - `backend/requirements.txt`
-   - `ai-model/best.pt` *(ضعه داخل مجلد `ai-model/` داخل الـ Space)*
-4. انتظر 3–5 دقائق حتى يتحوّل حالة الـ Space في الأعلى إلى **`Running`** (خضراء).
-5. من القائمة الجانبية في صفحة الـ Space، اضغط النقاط الثلاث `⋮` ← **`Embed this Space`** وانسخ الرابط المباشر (سيكون بهذا الشكل):
-   ```
-   https://<اسم-حسابك>-crisistriage-ai-api.hf.space
-   ```
-   *(ملاحظة أمنية اختيارية: من **Settings** ← **Variables and secrets** يمكنك إضافة Secret باسم `CRISIS_JWT_SECRET` بأي كلمة سرية قوية).*
+   - `ai-model/best.pt`
+
+4. اضغط **`Commit changes to main`** في الأسفل، وانتظر 3–5 دقائق حتى تتحوّل حالة الـ Space إلى **`Running`** (خضراء).
+
+5. انسخ الرابط المباشر للـ Space:
+   - اضغط أيقونة النقاط الثلاث `⋮` أعلى يمين صفحة الـ Space ← **`Embed this Space`** ← انسخ **Direct URL** (سيكون بهذا الشكل):
+     ```
+     https://<اسم-حسابك>-crisistriage-ai-api.hf.space
+     ```
+   - *(ملاحظة أمنية اختيارية: من **Settings** ← **Variables and secrets** يمكنك إضافة Secret باسم `CRISIS_JWT_SECRET` بأي كلمة سرية قوية).*
 
 ---
 
