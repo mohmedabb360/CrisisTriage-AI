@@ -220,13 +220,19 @@ async def analyze_building(
     latitude: float | None = Form(None),
     longitude: float | None = Form(None),
 ):
-    # 2. قراءة الصورة المرفوعة وتصحيح اتجاه EXIF وتحويلها لصيغة يفهمها النموذج
-    image_bytes = await image.read()
-    img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
-    img_width, img_height = img.size
+    try:
+        # 2. قراءة الصورة المرفوعة وتصحيح اتجاه EXIF وتحويلها لصيغة يفهمها النموذج
+        image_bytes = await image.read()
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
+        img_width, img_height = img.size
 
-    # 3. تشغيل نموذج الذكاء الاصطناعي على الصورة
-    results = model.predict(img, conf=0.25)
+        # 3. تشغيل نموذج الذكاء الاصطناعي على الصورة (CPU ليتوافق مع ZeroGPU)
+        results = model.predict(img, conf=0.25, device="cpu")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Analiz hatası: {type(exc).__name__}: {exc}",
+        ) from exc
 
     detections = []
     has_major_damage = False
