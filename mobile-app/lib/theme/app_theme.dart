@@ -1,3 +1,4 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Uygulama genelinde kullanılan renk paleti.
@@ -84,8 +85,74 @@ class AppTheme {
   /// Triyaj koduna göre uygun durum ikonunu döndürür.
   static IconData triageIcon(String code) => _styleFor(code).icon;
 
+  /// Sayısal oranlar ve tarihler için teknik monospaced stil döndürür.
+  static TextStyle monoStyle({
+    double fontSize = 13,
+    FontWeight fontWeight = FontWeight.w500,
+    Color color = AppColors.primaryText,
+  }) {
+    return GoogleFonts.redHatMono(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+
   /// Uygulamanın açık (varsayılan) Material 3 teması.
   static ThemeData get lightTheme {
+    final baseTextTheme = GoogleFonts.instrumentSansTextTheme(
+      const TextTheme(
+        displaySmall: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primaryText,
+        ),
+        headlineMedium: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primaryText,
+        ),
+        headlineSmall: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primaryText,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primaryText,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primaryText,
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 16,
+          color: AppColors.primaryText,
+          height: 1.4,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          color: AppColors.secondaryText,
+          height: 1.4,
+        ),
+        labelLarge: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primaryText,
+        ),
+      ),
+    );
+
+    final textTheme = baseTextTheme.copyWith(
+      displaySmall: GoogleFonts.redHatText(textStyle: baseTextTheme.displaySmall),
+      headlineMedium: GoogleFonts.redHatText(textStyle: baseTextTheme.headlineMedium),
+      headlineSmall: GoogleFonts.redHatText(textStyle: baseTextTheme.headlineSmall),
+      titleLarge: GoogleFonts.redHatText(textStyle: baseTextTheme.titleLarge),
+      titleMedium: GoogleFonts.redHatText(textStyle: baseTextTheme.titleMedium),
+    );
     final colorScheme = ColorScheme.fromSeed(
       seedColor: AppColors.emergencyRed,
       brightness: Brightness.light,
@@ -107,12 +174,12 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.emergencyRed,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: TextStyle(
+        titleTextStyle: GoogleFonts.redHatText(
           fontSize: 20,
           fontWeight: FontWeight.w700,
           color: Colors.white,
@@ -191,38 +258,7 @@ class AppTheme {
         thickness: 1,
         space: 24,
       ),
-      textTheme: const TextTheme(
-        headlineMedium: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
-          color: AppColors.primaryText,
-        ),
-        titleLarge: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: AppColors.primaryText,
-        ),
-        titleMedium: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AppColors.primaryText,
-        ),
-        bodyLarge: TextStyle(
-          fontSize: 16,
-          color: AppColors.primaryText,
-          height: 1.4,
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 14,
-          color: AppColors.secondaryText,
-          height: 1.4,
-        ),
-        labelLarge: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: AppColors.primaryText,
-        ),
-      ),
+      textTheme: textTheme,
     );
   }
 }
