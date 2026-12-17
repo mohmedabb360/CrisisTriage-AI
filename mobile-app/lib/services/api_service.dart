@@ -27,15 +27,15 @@ class ApiException implements Exception {
 class ApiService {
   ApiService({
     String? baseUrl,
-    this.timeout = const Duration(seconds: 30),
+    this.timeout = const Duration(seconds: 60),
     http.Client? client,
   })  : _explicitBaseUrl = baseUrl,
         _client = client ?? http.Client();
 
-  // USB üzerinden gerçek telefon testi (adb reverse tcp:8000 tcp:8000) ve
-  // Windows masaüstü testi için varsayılan yerel adres: http://127.0.0.1:8000
-  // Bulut sunucu için: Ayarlardan Hugging Face Spaces URL'si girilebilir.
-  static const String defaultBaseUrl = 'http://127.0.0.1:8000';
+  // Varsayılan canlı bulut sunucusu (Hugging Face Spaces - ZeroGPU).
+  // Yerel test için Sunucu Ayarları'ndan http://127.0.0.1:8000 girilebilir.
+  static const String defaultBaseUrl =
+      'https://alsulibi-crisistriage-ai-api.hf.space';
 
   final String? _explicitBaseUrl;
   final Duration timeout;
@@ -110,13 +110,24 @@ class ApiService {
     );
   }
 
-  /// Sunucunun çevrimiçi olup olmadığını kontrol eder (`GET /`).
+  /// Sunucunun çevrimiçi olup olmadığını kontrol eder (`GET /health` veya `GET /`).
   Future<bool> checkServerHealth() async {
     try {
-      final uri = await _uri('/');
-      final response =
-          await _client.get(uri).timeout(const Duration(seconds: 6));
-      return response.statusCode == 200;
+      final healthUri = await _uri('/health');
+      final healthResp =
+          await _client.get(healthUri).timeout(const Duration(seconds: 10));
+      if (healthResp.statusCode == 200) {
+        return true;
+      }
+    } catch (_) {
+      // /health yoksa kök adresi dene (yerel geliştirme sunucusu uyumu).
+    }
+
+    try {
+      final rootUri = await _uri('/');
+      final rootResp =
+          await _client.get(rootUri).timeout(const Duration(seconds: 10));
+      return rootResp.statusCode == 200;
     } catch (_) {
       return false;
     }
