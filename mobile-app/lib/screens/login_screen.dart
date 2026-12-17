@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/crisis_logo.dart';
+import '../widgets/server_settings_dialog.dart';
 import 'signup_screen.dart';
 
 /// CrisisTriage-AI giriş ekranı (1._giri_yap.html tasarımına uyumlu).
@@ -384,28 +385,45 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildFooter() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        const Text(
-          'Hesabınız yok mu?',
-          style: TextStyle(
-            fontSize: 14,
-            color: Color(0xFF283044),
-          ),
-        ),
-        TextButton(
-          onPressed: _openSignup,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.emergencyRed,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-          ),
-          child: const Text(
-            'Kayıt Ol',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text(
+              'Hesabınız yok mu?',
+              style: TextStyle(
+                fontSize: 14,
+                color: Color(0xFF283044),
+              ),
             ),
+            TextButton(
+              onPressed: _openSignup,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.emergencyRed,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+              ),
+              child: const Text(
+                'Kayıt Ol',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        TextButton.icon(
+          onPressed: () => showServerSettingsDialog(context),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.secondaryText,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          ),
+          icon: const Icon(Icons.dns_outlined, size: 16),
+          label: const Text(
+            'Sunucu Ayarı',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ),
       ],

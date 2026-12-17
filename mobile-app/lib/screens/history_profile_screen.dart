@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/triage_result.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/server_settings_dialog.dart';
 import 'result_screen.dart';
 
 /// Geçmiş analizler ve kullanıcı profili ekranı (6._ge_mi_analizler_ve_profil.html uyumlu).
@@ -274,6 +275,29 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Material(
+            color: AppColors.surface,
+            shape: const CircleBorder(
+              side: BorderSide(color: Color(0xFFCBD5E1)),
+            ),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => showServerSettingsDialog(context),
+              child: const Tooltip(
+                message: 'Sunucu Ayarları',
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.dns_outlined,
+                    size: 20,
+                    color: AppColors.primaryText,
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 8),

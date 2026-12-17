@@ -62,4 +62,4 @@ When reaching **Phase 4** (live backend testing on a real Android phone over USB
 - [x] **Phase 8 (`feat/phase-8-gps-share-pdf`):** Real GPS coordinates + Google Maps link + native share (`share_plus`) + PDF report export — merged to `main`
 - [x] **Phase 9 (`feat/phase-9-ui-polish`):** Custom typography (`Red Hat Text` / `Instrument Sans` / `Red Hat Mono`), custom app icon, splash screen & UI polish — merged to `main`
 - [x] **Phase 10 (`feat/phase-10-backend-auth-db`):** Real Auth & Database (FastAPI + SQLite + password hashing/JWT) — merged to `main`
-- [ ] **Phase 11 (`feat/phase-11-cloud-deploy`):** Cloud deployment package (Dockerfile + Hugging Face Spaces config) + in-app Server URL settings — branch `feat/phase-11-cloud-deploy`
+- [x] **Phase 11 (`feat/phase-11-cloud-deploy`):** Cloud deployment package (Dockerfile + Hugging Face Spaces config) + in-app Server URL settings — merged to `main` (`v2.0.0`)
