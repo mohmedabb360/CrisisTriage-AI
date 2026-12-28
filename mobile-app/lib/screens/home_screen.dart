@@ -142,6 +142,8 @@ class _HomeScreenState extends State<HomeScreen> {
             onBackToHome: () => _selectTab(0),
             onAnalysisCompleted: _handleAnalysisCompleted,
             accessToken: widget.session.accessToken,
+            citizenName: widget.session.fullName,
+            citizenPhone: widget.session.phone,
           ),
           HistoryProfileScreen(
             session: widget.session,
