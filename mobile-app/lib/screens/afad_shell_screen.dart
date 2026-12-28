@@ -1,16 +1,20 @@
 import 'dart:io';
 
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
 import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
+import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/report_badges.dart';
 import '../widgets/server_settings_dialog.dart';
-import 'result_screen.dart';
+import 'afad_mission_detail_screen.dart';
 
-/// AFAD / Saha Ekibi rolüne özel ana kabuk ekranı.
+/// AFAD / Saha Ekibi rolüne özel ana kabuk ekranı (OpenStreetMap Öncelik Haritası + Görevler).
 /// Yalnızca mühendis onaylı (`ENGINEER_CONFIRMED` ve sonrası) kayıtları gösterir.
 class AfadShellScreen extends StatefulWidget {
   const AfadShellScreen({
@@ -27,6 +31,7 @@ class AfadShellScreen extends StatefulWidget {
 }
 
 class _AfadShellScreenState extends State<AfadShellScreen> {
+  static const LatLng _defaultCenter = LatLng(36.2021, 36.1605); // Hatay / Antakya
   static const List<String> _turkishMonths = [
     'Oca',
     'Şub',
@@ -44,16 +49,31 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
 
   final _storageService = LocalStorageService();
   final _apiService = ApiService();
+  final _locationService = LocationService();
+  final _mapController = MapController();
 
   int _currentIndex = 0;
   List<TriageResult> _missions = [];
   bool _isLoading = true;
   bool _isOnlineSync = false;
+  double? _teamLat;
+  double? _teamLng;
 
   @override
   void initState() {
     super.initState();
     _loadMissions();
+    _fetchTeamLocationSilently();
+  }
+
+  Future<void> _fetchTeamLocationSilently() async {
+    final res = await _locationService.getCurrentLocation();
+    if (!mounted || !res.isSuccess) return;
+    setState(() {
+      _teamLat = res.latitude;
+      _teamLng = res.longitude;
+      _missions = _filterAndSortForAfad(_missions);
+    });
   }
 
   int _severityRank(TriageResult item) {
@@ -69,11 +89,35 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
     }
   }
 
+  double? _distanceMeters(TriageResult item) {
+    if (_teamLat == null || _teamLng == null || !item.hasLocation) return null;
+    return Geolocator.distanceBetween(
+      _teamLat!,
+      _teamLng!,
+      item.latitude!,
+      item.longitude!,
+    );
+  }
+
+  String? _formatDistance(TriageResult item) {
+    final meters = _distanceMeters(item);
+    if (meters == null) return null;
+    if (meters >= 1000) {
+      return '${(meters / 1000).toStringAsFixed(1)} km';
+    }
+    return '${meters.round()} m';
+  }
+
   List<TriageResult> _filterAndSortForAfad(List<TriageResult> items) {
     final visible = items.where((r) => r.isVisibleToAfad).toList();
     visible.sort((a, b) {
       final sev = _severityRank(a).compareTo(_severityRank(b));
       if (sev != 0) return sev;
+      final distA = _distanceMeters(a);
+      final distB = _distanceMeters(b);
+      if (distA != null && distB != null) {
+        return distA.compareTo(distB);
+      }
       return b.createdAt.compareTo(a.createdAt);
     });
     return visible;
@@ -113,6 +157,146 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
       if (!mounted) return;
       setState(() => _isOnlineSync = false);
     }
+  }
+
+  void _openMissionDetail(TriageResult mission) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AfadMissionDetailScreen(
+          mission: mission,
+          afadSession: widget.session,
+          onUpdated: (updated) {
+            setState(() {
+              final next = [
+                updated,
+                ..._missions.where((m) => m.id != updated.id),
+              ];
+              _missions = _filterAndSortForAfad(next);
+            });
+            _loadMissions();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _showPinPreview(TriageResult mission) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        margin: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      mission.displayTitle,
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryText,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  TriageCodePill(code: mission.effectiveTriageCode),
+                  WorkflowStatusPill(status: mission.workflowStatus),
+                  if (_formatDistance(mission) != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        _formatDistance(mission)!,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (mission.engineerNote != null &&
+                  mission.engineerNote!.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Mühendis Notu: ${mission.engineerNote!.trim()}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF1E3A8A),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 46,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(sheetContext).pop();
+                    _openMissionDetail(mission);
+                  },
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: const Text('Görev Detayına Git'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _focusMyLocation() async {
+    final res = await _locationService.getCurrentLocation();
+    if (!mounted) return;
+    if (!res.isSuccess || res.latitude == null || res.longitude == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res.errorMessage ?? 'Konum alınamadı.'),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _teamLat = res.latitude;
+      _teamLng = res.longitude;
+      _missions = _filterAndSortForAfad(_missions);
+    });
+    _mapController.move(LatLng(res.latitude!, res.longitude!), 13.5);
   }
 
   String _formatDate(DateTime date) {
@@ -204,140 +388,180 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
     final redCount = _missions.where((m) => m.isRed).length;
     final yellowCount = _missions.where((m) => m.isYellow).length;
     final greenCount = _missions.where((m) => m.isGreen).length;
-    final gpsReady = _missions.where((m) => m.hasLocation).toList();
+    final pinnedMissions = _missions.where((m) => m.hasLocation).toList();
+
+    final initialCenter = pinnedMissions.isNotEmpty
+        ? LatLng(
+            pinnedMissions.first.latitude!,
+            pinnedMissions.first.longitude!,
+          )
+        : (_teamLat != null && _teamLng != null
+            ? LatLng(_teamLat!, _teamLng!)
+            : _defaultCenter);
 
     return SafeArea(
-      child: RefreshIndicator(
-        color: AppColors.emergencyRed,
-        onRefresh: _loadMissions,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Öncelik Haritası',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 6),
-                  RoleBadge(role: widget.session.role),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _AfadStatBox(
-                          label: 'Kırmızı',
-                          value: '$redCount',
-                          color: AppColors.criticalRed,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _AfadStatBox(
-                          label: 'Sarı',
-                          value: '$yellowCount',
-                          color: AppColors.cautionAmber,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _AfadStatBox(
-                          label: 'Yeşil',
-                          value: '$greenCount',
-                          color: AppColors.safeGreen,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF7ED),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFFED7AA)),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.map_rounded,
-                          color: Color(0xFF9A3412),
-                          size: 22,
-                        ),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Sadece Mühendis Onaylı Kayıtlar',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF7C2D12),
-                                ),
-                              ),
-                              SizedBox(height: 3),
-                              Text(
-                                'Onaysız vatandaş bildirimleri bu ekrandan gizlidir. Etkileşimli OpenStreetMap haritası Faz 16\'da aktif olacaktır.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF9A3412),
-                                  height: 1.35,
-                                ),
+      child: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: initialCenter,
+              initialZoom: pinnedMissions.isNotEmpty ? 12.5 : 11.2,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.crisistriage.app',
+              ),
+              MarkerLayer(
+                markers: [
+                  for (final mission in pinnedMissions)
+                    Marker(
+                      point: LatLng(mission.latitude!, mission.longitude!),
+                      width: 44,
+                      height: 44,
+                      child: GestureDetector(
+                        onTap: () => _showPinPreview(mission),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppTheme.triageColor(
+                              mission.effectiveTriageCode,
+                            ),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2.5),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.28),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
                               ),
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Konumlu Öncelik Noktaları',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (_isLoading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.emergencyRed,
+                          child: Icon(
+                            AppTheme.triageIcon(mission.effectiveTriageCode),
+                            color: Colors.white,
+                            size: 22,
+                          ),
                         ),
                       ),
-                    )
-                  else if (gpsReady.isEmpty)
-                    _buildEmptyBox(
-                      icon: Icons.location_off_outlined,
-                      title: 'Henüz onaylı konum bulunmuyor',
-                      subtitle:
-                          'İnşaat mühendisleri bir raporu onayladığında konum ve öncelik bilgileri burada listelenir.',
-                    )
-                  else
-                    Column(
-                      children: [
-                        for (int i = 0; i < gpsReady.length; i++) ...[
-                          _buildMissionCard(gpsReady[i]),
-                          if (i < gpsReady.length - 1)
-                            const SizedBox(height: 8),
-                        ],
-                      ],
                     ),
+                  if (_teamLat != null && _teamLng != null)
+                    Marker(
+                      point: LatLng(_teamLat!, _teamLng!),
+                      width: 24,
+                      height: 24,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          Positioned(
+            top: 12,
+            left: 12,
+            right: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.surface.withValues(alpha: 0.96),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'AFAD Öncelik Haritası',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryText,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'Yenile',
+                        onPressed: _loadMissions,
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      _MapCountChip(
+                        label: 'Kırmızı: $redCount',
+                        color: AppColors.criticalRed,
+                        bg: AppColors.criticalRedBg,
+                      ),
+                      _MapCountChip(
+                        label: 'Sarı: $yellowCount',
+                        color: AppColors.cautionAmber,
+                        bg: AppColors.cautionAmberBg,
+                      ),
+                      _MapCountChip(
+                        label: 'Yeşil: $greenCount',
+                        color: AppColors.safeGreen,
+                        bg: AppColors.safeGreenBg,
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
           ),
-        ),
+          if (!_isLoading && pinnedMissions.isEmpty)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 18,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.96),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                ),
+                child: const Text(
+                  'Henüz mühendis onaylı konumlu kayıt yok. Onaylanan binalar haritada otomatik olarak pinlenir.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.secondaryText,
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            right: 14,
+            bottom: pinnedMissions.isEmpty ? 88 : 18,
+            child: FloatingActionButton.small(
+              heroTag: 'afad_my_loc',
+              backgroundColor: AppColors.surface,
+              foregroundColor: AppColors.emergencyRed,
+              onPressed: _focusMyLocation,
+              child: const Icon(Icons.my_location_rounded),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -362,14 +586,23 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Öncelik sırası: Kırmızı → Sarı → Yeşil',
+                    'Öncelik sırası: Kırmızı → Sarı → Yeşil ve mesafe',
                     style: TextStyle(
                       fontSize: 13,
                       color: AppColors.secondaryText,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (_missions.isEmpty)
+                  if (_isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.emergencyRed,
+                        ),
+                      ),
+                    )
+                  else if (_missions.isEmpty)
                     _buildEmptyBox(
                       icon: Icons.assignment_turned_in_outlined,
                       title: 'Aktif saha görevi yok',
@@ -513,6 +746,7 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
     final hasFile =
         filePath != null && filePath.isNotEmpty && File(filePath).existsSync();
     final engineerNote = item.engineerNote?.trim();
+    final dist = _formatDistance(item);
 
     return Container(
       decoration: _cardDecoration(),
@@ -520,16 +754,7 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ResultScreen(
-                  result: item,
-                  isAlreadySaved: true,
-                ),
-              ),
-            );
-          },
+          onTap: () => _openMissionDetail(item),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -555,15 +780,42 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.displayTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primaryText,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.displayTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primaryText,
+                              ),
+                            ),
+                          ),
+                          if (dist != null) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                dist,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF1E40AF),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -573,16 +825,6 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
                           color: AppColors.secondaryText,
                         ),
                       ),
-                      if (item.hasLocation) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          'GPS: ${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)}',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.secondaryText,
-                          ),
-                        ),
-                      ],
                       if (engineerNote != null && engineerNote.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -678,50 +920,32 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
   }
 }
 
-class _AfadStatBox extends StatelessWidget {
-  const _AfadStatBox({
+class _MapCountChip extends StatelessWidget {
+  const _MapCountChip({
     required this.label,
-    required this.value,
     required this.color,
+    required this.bg,
   });
 
   final String label;
-  final String value;
   final Color color;
+  final Color bg;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: AppColors.secondaryText,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
       ),
     );
   }
