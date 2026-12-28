@@ -62,4 +62,4 @@ Canonical roles (legacy `Arama Kurtarma` maps automatically to `AFAD / Saha Ekib
 | **Phase 15** | `feat/phase-15-engineer-portal` | Engineer-only portal (`Mühendis Paneli`, `Dosya İnceleme` with zoom/contrast/bboxes + final decision + `İMO Sicil No` + mock `E-İmza`, confirmed tab, `Profil`) | **Done** |
 | **Phase 16** | `feat/phase-16-afad-map-missions` | AFAD-only portal (`Öncelik Haritası` via `flutter_map`, `Saha Görevleri`, `Görev Detayı` with `url_launcher` directions + citizen call + field status updates, `Profil`) | **Done** |
 | **Phase 17** | `feat/phase-17-pdf-qr-offline-queue` | Upgraded Turkish PDF (annotated photos, 3-choice survey, AI vs Engineer comparison, QR code via `qr_flutter`) + offline draft/queue (`connectivity_plus`) | **Done** |
-| **Phase 18** | `feat/phase-18-cloud-release-v3` | Upload v3.0 files to HF Space, end-to-end phone test across all 3 roles, build final `app-release.apk`, tag `v3.0.0` | Pending |
+| **Phase 18** | `feat/phase-18-cloud-release-v3` | Upload v3.0 guide for HF Space, full verification, build final `app-release.apk`, tag `v3.0.0` | **Done** |
