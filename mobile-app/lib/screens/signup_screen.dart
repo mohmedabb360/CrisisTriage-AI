@@ -18,21 +18,16 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  static const List<String> _roles = [
-    'Vatandaş',
-    'İnşaat Mühendisi',
-    'Arama Kurtarma',
-  ];
-
   final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _imoSicilController = TextEditingController();
   final _storageService = LocalStorageService();
   final _apiService = ApiService();
 
-  String _selectedRole = 'İnşaat Mühendisi';
+  String _selectedRole = UserRoles.citizen;
   bool _obscurePassword = true;
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -43,6 +38,7 @@ class _SignupScreenState extends State<SignupScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
+    _imoSicilController.dispose();
     super.dispose();
   }
 
@@ -56,6 +52,10 @@ class _SignupScreenState extends State<SignupScreen> {
       _errorMessage = null;
     });
 
+    final imoValue = _selectedRole == UserRoles.engineer
+        ? _imoSicilController.text.trim()
+        : null;
+
     try {
       final session = await _apiService.register(
         fullName: _fullNameController.text,
@@ -63,6 +63,7 @@ class _SignupScreenState extends State<SignupScreen> {
         phone: _phoneController.text,
         role: _selectedRole,
         password: _passwordController.text,
+        imoSicilNo: imoValue,
       );
       await _storageService.saveActiveSession(session);
       await _storageService.mirrorRegisteredAccount(
@@ -92,6 +93,7 @@ class _SignupScreenState extends State<SignupScreen> {
         phone: _phoneController.text,
         role: _selectedRole,
         password: _passwordController.text,
+        imoSicilNo: imoValue,
       );
 
       if (!mounted) return;
@@ -318,6 +320,35 @@ class _SignupScreenState extends State<SignupScreen> {
             _buildFieldLabel('Kullanıcı Rolü'),
             const SizedBox(height: 6),
             _buildRoleSelector(),
+            if (_selectedRole == UserRoles.engineer) ...[
+              const SizedBox(height: 14),
+              _buildFieldLabel('İMO Sicil No'),
+              const SizedBox(height: 4),
+              TextFormField(
+                controller: _imoSicilController,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.done,
+                decoration: _fieldDecoration(
+                  hintText: 'Örn: İMO-48219',
+                  prefixIcon: Icons.badge_outlined,
+                ),
+                validator: (value) {
+                  if (_selectedRole != UserRoles.engineer) return null;
+                  if ((value ?? '').trim().isEmpty) {
+                    return 'İnşaat Mühendisi kaydı için İMO Sicil No zorunludur.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Mühendis onayları bu sicil numarası ile kayıt altına alınır.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.secondaryText,
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             if (_errorMessage != null) ...[
               Container(
@@ -396,7 +427,7 @@ class _SignupScreenState extends State<SignupScreen> {
         border: Border.all(color: const Color(0xFFCBD5E1)),
       ),
       child: Row(
-        children: _roles.map((role) {
+        children: UserRoles.all.map((role) {
           final isSelected = _selectedRole == role;
           return Expanded(
             child: GestureDetector(

@@ -6,6 +6,7 @@ import '../models/triage_result.dart';
 import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/report_badges.dart';
 import 'assessment_screen.dart';
 import 'history_profile_screen.dart';
 import 'result_screen.dart';
@@ -129,17 +130,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${date.day} $month ${date.year}, $hour:$minute';
   }
 
-  IconData _roleIcon(String role) {
-    switch (role) {
-      case 'İnşaat Mühendisi':
-        return Icons.engineering;
-      case 'Arama Kurtarma':
-        return Icons.health_and_safety_outlined;
-      default:
-        return Icons.person_outline;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -199,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.history_outlined),
             activeIcon: Icon(Icons.history),
-            label: 'Geçmiş & Profil',
+            label: 'Taleplerim & Profil',
           ),
         ],
       ),
@@ -209,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildDashboardTab() {
     final totalCount = _history.length;
     final redCount = _history.where((item) => item.isRed).length;
+    final yellowCount = _history.where((item) => item.isYellow).length;
     final greenCount = _history.where((item) => item.isGreen).length;
     final recentItems = _history.take(5).toList();
 
@@ -226,12 +217,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildGreetingHeader(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   _buildHeroActionCard(),
-                  const SizedBox(height: 20),
-                  _buildQuickStatsRow(
+                  const SizedBox(height: 12),
+                  _buildEmergencyQuickStrip(),
+                  const SizedBox(height: 18),
+                  _buildQuickStatsGrid(
                     totalCount: totalCount,
                     redCount: redCount,
+                    yellowCount: yellowCount,
                     greenCount: greenCount,
                   ),
                   const SizedBox(height: 20),
@@ -287,35 +281,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _roleIcon(widget.session.role),
-                      size: 15,
-                      color: AppColors.emergencyRed,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      widget.session.role,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF283044),
-                      ),
-                    ),
-                  ],
-                ),
+              RoleBadge(
+                role: widget.session.role,
+                imoSicilNo: widget.session.imoSicilNo,
               ),
             ],
           ),
@@ -459,40 +427,112 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildQuickStatsRow({
+  Widget _buildEmergencyQuickStrip() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.criticalRedBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.criticalRed.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => showEmergencyDialog(context),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.emergency_rounded,
+                  color: AppColors.criticalRed,
+                  size: 24,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '112 / AFAD Acil Yardım',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF7F1D1D),
+                        ),
+                      ),
+                      Text(
+                        'Acil durum güvenliği ve hızlı erişim',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF991B1B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.criticalRed,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickStatsGrid({
     required int totalCount,
     required int redCount,
+    required int yellowCount,
     required int greenCount,
   }) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _StatCard(
-              label: 'Toplam Analiz',
-              value: '$totalCount',
-              valueColor: AppColors.primaryText,
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _StatCard(
+                label: 'Toplam Analiz',
+                value: '$totalCount',
+                valueColor: AppColors.primaryText,
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _StatCard(
-              label: 'Kırmızı Kod',
-              value: '$redCount',
-              valueColor: AppColors.criticalRed,
+            const SizedBox(width: 8),
+            Expanded(
+              child: _StatCard(
+                label: 'Kırmızı Kod',
+                value: '$redCount',
+                valueColor: AppColors.criticalRed,
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _StatCard(
-              label: 'Yeşil Kod',
-              value: '$greenCount',
-              valueColor: const Color(0xFF006E2D),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _StatCard(
+                label: 'Sarı Kod',
+                value: '$yellowCount',
+                valueColor: AppColors.cautionAmber,
+              ),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _StatCard(
+                label: 'Yeşil Kod',
+                value: '$greenCount',
+                valueColor: AppColors.safeGreen,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -588,10 +628,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildRecentInspectionCard(TriageResult item) {
-    final title = (item.buildingLabel != null &&
-            item.buildingLabel!.trim().isNotEmpty)
-        ? item.buildingLabel!.trim()
-        : 'Yapısal Hasar Analizi';
+    final title = item.displayTitle;
     final filePath = item.imagePath;
     final hasFile = filePath != null &&
         filePath.isNotEmpty &&
@@ -661,7 +698,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppColors.primaryText,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         _formatTurkishDate(item.createdAt),
                         maxLines: 1,
@@ -673,11 +710,55 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
+                      if (item.hasLocation) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on_outlined,
+                              size: 13,
+                              color: AppColors.secondaryText,
+                            ),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                '${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.secondaryText,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          TriageCodePill(
+                            code: item.effectiveTriageCode,
+                            compact: true,
+                          ),
+                          WorkflowStatusPill(
+                            status: item.workflowStatus,
+                            compact: true,
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                _TriagePill(code: item.triageCode),
+                const SizedBox(width: 6),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.secondaryText,
+                ),
               ],
             ),
           ),
@@ -734,67 +815,6 @@ class _StatCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: valueColor,
               fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TriagePill extends StatelessWidget {
-  const _TriagePill({required this.code});
-
-  final String code;
-
-  @override
-  Widget build(BuildContext context) {
-    final normalized = code.trim().toUpperCase();
-    late final Color bg;
-    late final Color fg;
-    late final String label;
-    late final IconData icon;
-
-    switch (normalized) {
-      case 'RED':
-        bg = const Color(0xFFFFEDEA);
-        fg = const Color(0xFF690005);
-        label = 'KIRMIZI';
-        icon = Icons.dangerous;
-      case 'YELLOW':
-        bg = const Color(0xFFFFEDE3);
-        fg = const Color(0xFF6E3900);
-        label = 'SARI';
-        icon = Icons.warning_amber_rounded;
-      case 'GREEN':
-        bg = const Color(0xFFC5FFC8);
-        fg = const Color(0xFF003914);
-        label = 'YEŞİL';
-        icon = Icons.check_circle;
-      default:
-        bg = AppColors.border;
-        fg = AppColors.primaryText;
-        label = normalized.isEmpty ? 'BELİRSİZ' : normalized;
-        icon = Icons.help_outline;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: fg,
             ),
           ),
         ],

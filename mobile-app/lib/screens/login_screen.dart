@@ -29,7 +29,47 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
+  String? _loadingDemoRole;
   String? _errorMessage;
+
+  static const List<
+      ({
+        String role,
+        String fullName,
+        String email,
+        String phone,
+        String password,
+        String? imoSicilNo,
+        IconData icon,
+      })> _demoAccounts = [
+    (
+      role: UserRoles.citizen,
+      fullName: 'Ahmet Yılmaz',
+      email: 'vatandas@crisistriage.tr',
+      phone: '0532 100 10 01',
+      password: 'Demo1234!',
+      imoSicilNo: null,
+      icon: Icons.person_outline_rounded,
+    ),
+    (
+      role: UserRoles.engineer,
+      fullName: 'Kemal Kaya',
+      email: 'muhendis@crisistriage.tr',
+      phone: '0532 200 20 02',
+      password: 'Demo1234!',
+      imoSicilNo: 'İMO-48219',
+      icon: Icons.engineering_rounded,
+    ),
+    (
+      role: UserRoles.afad,
+      fullName: 'Hatay AFAD Ekibi',
+      email: 'afad@crisistriage.tr',
+      phone: '0532 300 30 03',
+      password: 'Demo1234!',
+      imoSicilNo: null,
+      icon: Icons.health_and_safety_outlined,
+    ),
+  ];
 
   @override
   void dispose() {
@@ -104,6 +144,66 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _quickDemoLogin(
+    ({
+      String role,
+      String fullName,
+      String email,
+      String phone,
+      String password,
+      String? imoSicilNo,
+      IconData icon,
+    }) demo,
+  ) async {
+    if (_isSubmitting || _loadingDemoRole != null) return;
+
+    setState(() {
+      _loadingDemoRole = demo.role;
+      _errorMessage = null;
+    });
+
+    try {
+      final session = await _apiService.login(
+        email: demo.email,
+        password: demo.password,
+      );
+      await _storageService.saveActiveSession(session);
+      await _storageService.mirrorRegisteredAccount(
+        session: session,
+        password: demo.password,
+      );
+      if (!mounted) return;
+      setState(() {
+        _loadingDemoRole = null;
+      });
+      widget.onAuthSuccess(session);
+    } catch (_) {
+      final offlineSession = UserSession(
+        fullName: demo.fullName,
+        email: demo.email,
+        phone: demo.phone,
+        role: demo.role,
+        isLoggedIn: true,
+        imoSicilNo: demo.imoSicilNo,
+      );
+      await _storageService.saveActiveSession(offlineSession);
+      await _storageService.mirrorRegisteredAccount(
+        session: offlineSession,
+        password: demo.password,
+      );
+      if (!mounted) return;
+      setState(() {
+        _loadingDemoRole = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Çevrimdışı demo oturumu açıldı (${demo.role}).'),
+        ),
+      );
+      widget.onAuthSuccess(offlineSession);
+    }
+  }
+
   void _showForgotPasswordMessage() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -152,6 +252,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             _buildBrandHeader(),
                             const SizedBox(height: 24),
                             _buildLoginCard(),
+                            const SizedBox(height: 16),
+                            _buildDemoLoginCard(),
                           ],
                         ),
                         const SizedBox(height: 24),
@@ -380,6 +482,93 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildDemoLoginCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.bolt_rounded,
+                size: 18,
+                color: AppColors.emergencyRed,
+              ),
+              SizedBox(width: 6),
+              Text(
+                'Hızlı Demo Girişi (Sunum Modu)',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Rol bazlı arayüzleri tek dokunuşla test edin:',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _demoAccounts.map((demo) {
+              final isLoading = _loadingDemoRole == demo.role;
+              return OutlinedButton.icon(
+                onPressed: (_isSubmitting || _loadingDemoRole != null)
+                    ? null
+                    : () => _quickDemoLogin(demo),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                icon: isLoading
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.emergencyRed,
+                        ),
+                      )
+                    : Icon(
+                        demo.icon,
+                        size: 16,
+                        color: AppColors.emergencyRed,
+                      ),
+                label: Text(
+                  demo.role,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryText,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
       ),
     );
   }

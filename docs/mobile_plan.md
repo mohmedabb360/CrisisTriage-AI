@@ -57,7 +57,7 @@ Canonical roles (legacy `Arama Kurtarma` maps automatically to `AFAD / Saha Ekib
 | Phase | Branch | Scope | Status |
 | :--- | :--- | :--- | :--- |
 | **Phase 12** | `feat/phase-12-backend-v3-workflow` | Backend v3.0 (SQLite migrations, RBAC, 3 demo accounts, multi-photo YOLOv8, 3-choice survey, state machine, HF Space routes) + backward-compatible Flutter models/services | **Done** |
-| **Phase 13** | `feat/phase-13-auth-roles-quickfixes` | Quick UI fixes (`Sarı Kod` 4th stat card, `112 / AFAD`, clean titles + status badge, filter chip spacing, `AFAD / Saha Ekibi` + conditional `İMO Sicil No`), quick demo-login buttons, strict `RoleRouter` | Pending |
+| **Phase 13** | `feat/phase-13-auth-roles-quickfixes` | Quick UI fixes (`Sarı Kod` 4th stat card, `112 / AFAD`, clean titles + status badge, filter chip spacing, `AFAD / Saha Ekibi` + conditional `İMO Sicil No`), quick demo-login buttons, strict `RoleRouter` | **Done** |
 | **Phase 14** | `feat/phase-14-citizen-assessment-v3` | 3-section `Fotoğraf Çekim Rehberi`, dynamic multi-photo upload (`+ Fotoğraf Ekle`, compression, >10 warning), optional floor count & manual `UAVT`, 3-choice smart survey cards, updated `ResultScreen` (disclaimer + `RED` warning + send to engineer) | Pending |
 | **Phase 15** | `feat/phase-15-engineer-portal` | Engineer-only portal (`Mühendis Paneli`, `Dosya İnceleme` with zoom/contrast/bboxes + final decision + `İMO Sicil No` + mock `E-İmza`, confirmed tab, `Profil`) | Pending |
 | **Phase 16** | `feat/phase-16-afad-map-missions` | AFAD-only portal (`Öncelik Haritası` via `flutter_map`, `Saha Görevleri`, `Görev Detayı` with `url_launcher` directions + citizen call + field status updates, `Profil`) | Pending |
