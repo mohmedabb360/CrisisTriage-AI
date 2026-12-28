@@ -5,48 +5,104 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
 import '../services/api_service.dart';
+import '../services/local_storage_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/photo_guide_sheet.dart';
 import 'result_screen.dart';
 
-/// CrisisTriage-AI hasar analizi ekranı (4._hasar_analizi_ekran.html tasarımına uyumlu).
+class _DraftPhoto {
+  _DraftPhoto({
+    required this.file,
+  });
+
+  final File file;
+  String photoType = 'Kolon / Taşıyıcı';
+  String caption = '';
+}
+
+/// CrisisTriage-AI hasar analizi ekranı (v3.0 — rehber, çoklu fotoğraf, 3 seçenekli anket).
 class AssessmentScreen extends StatefulWidget {
   const AssessmentScreen({
     super.key,
     required this.onBackToHome,
     required this.onAnalysisCompleted,
     this.accessToken,
+    this.citizenName,
+    this.citizenPhone,
   });
 
   final VoidCallback onBackToHome;
   final ValueChanged<TriageResult> onAnalysisCompleted;
   final String? accessToken;
+  final String? citizenName;
+  final String? citizenPhone;
 
   @override
   State<AssessmentScreen> createState() => _AssessmentScreenState();
 }
 
 class _AssessmentScreenState extends State<AssessmentScreen> {
+  static const int _maxPhotos = 15;
+  static const int _warnPhotoThreshold = 10;
+  static const List<String> _photoTypes = [
+    'Kolon / Taşıyıcı',
+    'Çatlak / Hasar',
+    'Dış Cephe',
+    'Diğer',
+  ];
+
   final _picker = ImagePicker();
   final _apiService = ApiService();
+  final _storageService = LocalStorageService();
   final _locationService = LocationService();
-  final _buildingLabelController = TextEditingController();
 
-  File? _selectedImage;
+  final _buildingLabelController = TextEditingController();
+  final _floorCountController = TextEditingController();
+  final _uavtController = TextEditingController();
+
+  final List<_DraftPhoto> _photos = [];
   double? _latitude;
   double? _longitude;
   bool _isFetchingLocation = false;
-  bool _doorJammed = false;
-  bool _rebarVisible = false;
-  bool _xCracks = false;
-  bool _buildingTilted = false;
+
+  SurveyAnswer _doorJammed = SurveyAnswer.no;
+  SurveyAnswer _rebarVisible = SurveyAnswer.no;
+  SurveyAnswer _xCracks = SurveyAnswer.no;
+  SurveyAnswer _buildingTilted = SurveyAnswer.no;
+
   bool _isAnalyzing = false;
   String? _errorMessage;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowPhotoGuideOnEntry();
+    });
+  }
+
+  @override
   void dispose() {
     _buildingLabelController.dispose();
+    _floorCountController.dispose();
+    _uavtController.dispose();
     super.dispose();
+  }
+
+  Future<void> _maybeShowPhotoGuideOnEntry() async {
+    final shouldShow = await _storageService.shouldShowPhotoGuide();
+    if (!mounted || !shouldShow) return;
+    await showPhotoGuideSheet(context, showDontShowAgain: true);
+  }
+
+  int get _unsureCount {
+    var count = 0;
+    if (_doorJammed == SurveyAnswer.unsure) count++;
+    if (_rebarVisible == SurveyAnswer.unsure) count++;
+    if (_xCracks == SurveyAnswer.unsure) count++;
+    if (_buildingTilted == SurveyAnswer.unsure) count++;
+    return count;
   }
 
   Future<void> _fetchLocation() async {
@@ -65,46 +121,137 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
       if (result.isSuccess) {
         _latitude = result.latitude;
         _longitude = result.longitude;
-        if (_buildingLabelController.text.trim().isEmpty) {
-          _buildingLabelController.text =
-              'GPS (${result.latitude!.toStringAsFixed(4)}, ${result.longitude!.toStringAsFixed(4)})';
-        }
       }
     });
 
-    if (!result.isSuccess && result.errorMessage != null) {
+    if (result.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('GPS konumu başarıyla eklendi.'),
+        ),
+      );
+    } else if (result.errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.errorMessage!)),
       );
     }
   }
 
-  Future<void> _pickImage(ImageSource source) async {
+  Future<void> _addPhotoFromCamera() async {
+    if (_photos.length >= _maxPhotos) {
+      _showMaxPhotosSnack();
+      return;
+    }
+
     try {
       final picked = await _picker.pickImage(
-        source: source,
-        imageQuality: 85,
-        maxWidth: 1600,
+        source: ImageSource.camera,
+        maxWidth: 1280,
+        imageQuality: 78,
       );
       if (picked == null || !mounted) return;
       setState(() {
-        _selectedImage = File(picked.path);
+        _photos.add(_DraftPhoto(file: File(picked.path)));
         _errorMessage = null;
       });
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Fotoğraf seçilirken bir hata oluştu.'),
+          content: Text('Kamera ile fotoğraf çekilirken bir hata oluştu.'),
         ),
       );
     }
   }
 
-  Future<void> _analyze() async {
-    if (_selectedImage == null) {
+  Future<void> _addPhotosFromGallery() async {
+    if (_photos.length >= _maxPhotos) {
+      _showMaxPhotosSnack();
+      return;
+    }
+
+    try {
+      final pickedList = await _picker.pickMultiImage(
+        maxWidth: 1280,
+        imageQuality: 78,
+      );
+      if (pickedList.isEmpty || !mounted) return;
+
+      final remaining = _maxPhotos - _photos.length;
+      final toAdd = pickedList.take(remaining).toList();
+      final skipped = pickedList.length - toAdd.length;
+
       setState(() {
-        _errorMessage = 'Lütfen önce bir kolon veya duvar fotoğrafı seçin.';
+        for (final item in toAdd) {
+          _photos.add(_DraftPhoto(file: File(item.path)));
+        }
+        _errorMessage = null;
+      });
+
+      if (skipped > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'En fazla $_maxPhotos fotoğraf eklenebilir. $skipped fotoğraf atlandı.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Galeriden fotoğraf seçilirken bir hata oluştu.'),
+        ),
+      );
+    }
+  }
+
+  void _showMaxPhotosSnack() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tek raporda en fazla $_maxPhotos fotoğraf eklenebilir.'),
+      ),
+    );
+  }
+
+  Future<void> _editPhotoCaption(int index) async {
+    final controller = TextEditingController(text: _photos[index].caption);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Fotoğraf #${index + 1} Açıklaması'),
+        content: TextField(
+          controller: controller,
+          maxLines: 2,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: 'Örn: Zemin kat güney köşe kolonu',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updated == null || !mounted) return;
+    setState(() {
+      _photos[index].caption = updated;
+    });
+  }
+
+  Future<void> _analyze() async {
+    if (_photos.isEmpty) {
+      setState(() {
+        _errorMessage = 'Lütfen analiz için en az bir bina fotoğrafı ekleyin.';
       });
       return;
     }
@@ -118,17 +265,37 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
 
     try {
       final label = _buildingLabelController.text.trim();
-      final result = await _apiService.analyzeBuilding(
-        imageFile: _selectedImage!,
+      final floorCount = int.tryParse(_floorCountController.text.trim());
+      final uavt = _uavtController.text.trim();
+
+      var result = await _apiService.analyzeBuildingMulti(
+        photos: _photos
+            .map(
+              (p) => PhotoUploadItem(
+                file: p.file,
+                photoType: p.photoType,
+                caption: p.caption.trim().isEmpty ? null : p.caption.trim(),
+              ),
+            )
+            .toList(),
         doorJammed: _doorJammed,
         rebarVisible: _rebarVisible,
         xCracks: _xCracks,
         buildingTilted: _buildingTilted,
         buildingLabel: label.isEmpty ? null : label,
+        floorCount: (floorCount != null && floorCount > 0) ? floorCount : null,
+        uavtCode: uavt.isEmpty ? null : uavt,
         latitude: _latitude,
         longitude: _longitude,
         accessToken: widget.accessToken,
       );
+
+      if (widget.citizenName != null || widget.citizenPhone != null) {
+        result = result.copyWith(
+          citizenName: widget.citizenName,
+          citizenPhone: widget.citizenPhone,
+        );
+      }
 
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -177,7 +344,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildBuildingLabelCard(),
+                        _buildBuildingInfoCard(),
                         const SizedBox(height: 16),
                         _buildPhotoStepCard(),
                         const SizedBox(height: 16),
@@ -239,7 +406,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Hasar Analizi',
+                      'Yeni Hasar Tespiti',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
@@ -247,7 +414,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                       ),
                     ),
                     Text(
-                      'Fotoğraf ve anket ile hızlı triyaj',
+                      'Çoklu fotoğraf ve 3 seçenekli anket',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -257,6 +424,19 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                   ],
                 ),
               ),
+              TextButton.icon(
+                onPressed: () =>
+                    showPhotoGuideSheet(context, showDontShowAgain: true),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.emergencyRed,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                icon: const Icon(Icons.help_outline_rounded, size: 18),
+                label: const Text(
+                  'Rehber',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
             ],
           ),
         ),
@@ -264,7 +444,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     );
   }
 
-  Widget _buildBuildingLabelCard() {
+  Widget _buildBuildingInfoCard() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(),
@@ -275,10 +455,10 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
             children: [
               const Expanded(
                 child: Text(
-                  'Bina / Konum Adı (İsteğe Bağlı)',
+                  'Bina ve Konum Bilgileri',
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryText,
                   ),
                 ),
@@ -317,42 +497,54 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
           TextField(
             controller: _buildingLabelController,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              hintText: 'Atatürk Bulvarı No: 42 • Antakya',
-              filled: true,
-              fillColor: AppColors.background,
-              prefixIcon: const Icon(
-                Icons.location_on_outlined,
-                size: 20,
-                color: Color(0xFF283044),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(
-                  color: AppColors.emergencyRed,
-                  width: 1.8,
+            decoration: _inputDecoration(
+              hintText: 'Bina adı veya adres (örn. Atatürk Blv. No:42)',
+              prefixIcon: Icons.location_on_outlined,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _floorCountController,
+                  keyboardType: TextInputType.number,
+                  decoration: _inputDecoration(
+                    hintText: 'Kat (Örn: 5)',
+                    prefixIcon: Icons.layers_outlined,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  controller: _uavtController,
+                  keyboardType: TextInputType.number,
+                  decoration: _inputDecoration(
+                    hintText: 'UAVT Kodu (İsteğe bağlı)',
+                    prefixIcon: Icons.qr_code_2_outlined,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'UAVT kodu yalnızca belgeleme amaçlı manuel girilir; resmi kurum entegrasyonu değildir.',
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.secondaryText,
+              height: 1.3,
             ),
           ),
           if (_latitude != null && _longitude != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFC5FFC8),
+                color: const Color(0xFFDCFCE7),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Row(
@@ -361,7 +553,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                   const Icon(
                     Icons.gps_fixed,
                     size: 14,
-                    color: Color(0xFF003914),
+                    color: Color(0xFF14532D),
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -369,7 +561,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF003914),
+                      color: Color(0xFF14532D),
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -384,7 +576,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                     child: const Icon(
                       Icons.close,
                       size: 15,
-                      color: Color(0xFF003914),
+                      color: Color(0xFF14532D),
                     ),
                   ),
                 ],
@@ -397,10 +589,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
   }
 
   Widget _buildPhotoStepCard() {
-    final hasImage = _selectedImage != null;
-    final fileName = hasImage
-        ? _selectedImage!.path.split(RegExp(r'[/\\]')).last
-        : '';
+    final showLongWarning = _photos.length >= _warnPhotoThreshold;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -412,158 +601,161 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
             children: [
               const Expanded(
                 child: Text(
-                  '1. Kolon / Duvar Fotoğrafı',
+                  '1. Bina Fotoğrafları',
                   style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryText,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: hasImage
-                      ? const Color(0xFFC5FFC8)
+                  color: _photos.isNotEmpty
+                      ? const Color(0xFFDCFCE7)
                       : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(999),
                 ),
+                child: Text(
+                  '${_photos.length} / $_maxPhotos',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: _photos.isNotEmpty
+                        ? const Color(0xFF14532D)
+                        : AppColors.secondaryText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => showPhotoGuideSheet(context, showDontShowAgain: true),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      hasImage
-                          ? Icons.check_circle
-                          : Icons.photo_camera_outlined,
-                      size: 14,
-                      color: hasImage
-                          ? const Color(0xFF003914)
-                          : AppColors.secondaryText,
+                      Icons.menu_book_outlined,
+                      size: 16,
+                      color: AppColors.emergencyRed,
                     ),
-                    const SizedBox(width: 4),
+                    SizedBox(width: 5),
                     Text(
-                      hasImage ? 'Yüklendi' : 'Fotoğraf Gerekli',
+                      'Nasıl Çekilir? / Rehberi Aç',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: hasImage
-                            ? const Color(0xFF003914)
-                            : AppColors.secondaryText,
+                        color: AppColors.emergencyRed,
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          CustomPaint(
-            painter: const _DashedRRectPainter(
-              color: Color(0xFFCBD5E1),
-              radius: AppTheme.cardRadius,
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-              child: Container(
-                color: const Color(0xFFF1F5F9),
-                child: hasImage
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Image.file(
-                            _selectedImage!,
-                            height: 192,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface.withValues(alpha: 0.95),
-                              border: const Border(
-                                top: BorderSide(color: Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    fileName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.primaryText,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  'Değiştirmek için seçin',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFF283044),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      )
-                    : SizedBox(
-                        height: 192,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: const Color(0xFFCBD5E1),
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.add_photo_alternate_outlined,
-                                size: 28,
-                                color: AppColors.emergencyRed,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Hasarlı kolon veya duvar fotoğrafı seçin',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primaryText,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Kamera ile çekin veya galeriden yükleyin',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.secondaryText,
-                              ),
-                            ),
-                          ],
-                        ),
+          ),
+          const SizedBox(height: 10),
+          if (showLongWarning) ...[
+            Container(
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: AppColors.cautionAmberBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.cautionAmber.withValues(alpha: 0.4),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 18,
+                    color: Color(0xFF92400E),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '10\'dan fazla fotoğraf eklendi. Yapay zekâ analizi biraz daha uzun sürebilir.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF92400E),
+                        fontWeight: FontWeight.w500,
                       ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+          ],
+          if (_photos.isEmpty)
+            CustomPaint(
+              painter: const _DashedRRectPainter(
+                color: Color(0xFFCBD5E1),
+                radius: AppTheme.cardRadius,
+              ),
+              child: Container(
+                height: 160,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                      ),
+                      child: const Icon(
+                        Icons.add_photo_alternate_outlined,
+                        size: 26,
+                        color: AppColors.emergencyRed,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Kolon, çatlak veya dış cephe fotoğrafları ekleyin',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    const Text(
+                      'Fotoğraflar otomatik sıkıştırılarak gönderilir (maks. 1280px)',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.secondaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Column(
+              children: [
+                for (int i = 0; i < _photos.length; i++) ...[
+                  _buildDraftPhotoCard(i),
+                  if (i < _photos.length - 1) const SizedBox(height: 10),
+                ],
+              ],
+            ),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -571,10 +763,8 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                 child: _SourceButton(
                   icon: Icons.photo_camera_outlined,
                   iconColor: AppColors.emergencyRed,
-                  label: 'Kamera',
-                  onTap: _isAnalyzing
-                      ? null
-                      : () => _pickImage(ImageSource.camera),
+                  label: '+ Fotoğraf Çek',
+                  onTap: _isAnalyzing ? null : _addPhotoFromCamera,
                 ),
               ),
               const SizedBox(width: 8),
@@ -582,10 +772,8 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                 child: _SourceButton(
                   icon: Icons.photo_library_outlined,
                   iconColor: const Color(0xFF283044),
-                  label: 'Galeri',
-                  onTap: _isAnalyzing
-                      ? null
-                      : () => _pickImage(ImageSource.gallery),
+                  label: '+ Galeriden Ekle',
+                  onTap: _isAnalyzing ? null : _addPhotosFromGallery,
                 ),
               ),
             ],
@@ -595,7 +783,137 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     );
   }
 
+  Widget _buildDraftPhotoCard(int index) {
+    final photo = _photos[index];
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.file(
+                  photo.file,
+                  width: 68,
+                  height: 68,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Fotoğraf #${index + 1}',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryText,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          onPressed: () => _editPhotoCaption(index),
+                          tooltip: 'Açıklama Ekle',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(
+                            Icons.edit_note_rounded,
+                            size: 20,
+                            color: AppColors.secondaryText,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () {
+                            setState(() {
+                              _photos.removeAt(index);
+                            });
+                          },
+                          tooltip: 'Fotoğrafı Sil',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 20,
+                            color: AppColors.criticalRed,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (photo.caption.trim().isNotEmpty)
+                      Text(
+                        photo.caption.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.secondaryText,
+                        ),
+                      )
+                    else
+                      const Text(
+                        'Açıklama eklemek için kalem simgesine dokunun',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.secondaryText,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _photoTypes.map((type) {
+              final selected = photo.photoType == type;
+              return ChoiceChip(
+                label: Text(
+                  type,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? Colors.white : AppColors.primaryText,
+                  ),
+                ),
+                selected: selected,
+                showCheckmark: false,
+                selectedColor: AppColors.emergencyRed,
+                backgroundColor: AppColors.surface,
+                side: BorderSide(
+                  color: selected
+                      ? AppColors.emergencyRed
+                      : const Color(0xFFCBD5E1),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) {
+                  setState(() {
+                    photo.photoType = type;
+                  });
+                },
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSurveyStepCard() {
+    final unsureCount = _unsureCount;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _cardDecoration(),
@@ -603,50 +921,95 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            '2. Hızlı Yapısal Hasar Anketi',
+            '2. Akıllı Yapısal Hasar Anketi',
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryText,
             ),
           ),
           const SizedBox(height: 4),
           const Text(
-            'Gözlemlediğiniz yapısal belirtileri işaretleyin',
+            'Her soru için Evet, Hayır veya Emin Değilim seçeneğini işaretleyin.',
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF283044),
+              color: AppColors.secondaryText,
             ),
           ),
           const SizedBox(height: 12),
-          _SurveySwitchTile(
+          _SmartSurveyQuestionCard(
             icon: Icons.door_front_door_outlined,
             question: 'Kapı veya pencereler sıkışmış mı?',
+            description:
+                'Normalde açılan kapı veya pencerelerin zorlanması kat kaymasına işaret edebilir.',
+            isCritical: false,
             value: _doorJammed,
             onChanged: (val) => setState(() => _doorJammed = val),
           ),
-          const SizedBox(height: 8),
-          _SurveySwitchTile(
+          const SizedBox(height: 10),
+          _SmartSurveyQuestionCard(
             icon: Icons.grid_on_outlined,
             question: 'Demir donatı (inşaat demiri) görünüyor mu?',
+            description:
+                'Beton dökülmesi sonucu kolon/kiriş içindeki demirlerin görünmesi veya bükülmesi.',
+            isCritical: true,
             value: _rebarVisible,
             onChanged: (val) => setState(() => _rebarVisible = val),
           ),
-          const SizedBox(height: 8),
-          _SurveySwitchTile(
+          const SizedBox(height: 10),
+          _SmartSurveyQuestionCard(
             icon: Icons.crisis_alert_outlined,
             question: 'Duvarda çapraz (X şeklinde) çatlak var mı?',
+            description:
+                'Köşelerden 45° açıyla uzanan derin çapraz çatlaklar kesme hasarı göstergesidir.',
+            isCritical: false,
             value: _xCracks,
             onChanged: (val) => setState(() => _xCracks = val),
           ),
-          const SizedBox(height: 8),
-          _SurveySwitchTile(
+          const SizedBox(height: 10),
+          _SmartSurveyQuestionCard(
             icon: Icons.domain_disabled_outlined,
             question: 'Binada gözle görülür eğilme var mı?',
+            description:
+                'Yapının yana yatması, temelde oturma veya kat ekseninde kayma gözlemlenmesi.',
+            isCritical: true,
             value: _buildingTilted,
             onChanged: (val) => setState(() => _buildingTilted = val),
           ),
+          if (unsureCount >= 2) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.cautionAmberBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.cautionAmber.withValues(alpha: 0.4),
+                ),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 18,
+                    color: Color(0xFF92400E),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '2 veya daha fazla "Emin Değilim" yanıtı güvenlik nedeniyle YEŞİL KOD verilmesini engeller ve en az SARI KOD atar.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF92400E),
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -720,7 +1083,9 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
                     )
                   : const Icon(Icons.analytics_outlined, size: 22),
               label: Text(
-                _isAnalyzing ? 'Analiz Ediliyor...' : 'Hasar Analizi Yap',
+                _isAnalyzing
+                    ? '${_photos.length} Fotoğraf Analiz Ediliyor...'
+                    : 'Ön Hasar Analizi Yap',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -728,6 +1093,41 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String hintText,
+    required IconData prefixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hintText,
+      filled: true,
+      fillColor: AppColors.background,
+      prefixIcon: Icon(
+        prefixIcon,
+        size: 19,
+        color: const Color(0xFF283044),
+      ),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 11,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: AppColors.emergencyRed,
+          width: 1.8,
         ),
       ),
     );
@@ -774,19 +1174,23 @@ class _SourceButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          constraints: const BoxConstraints(minHeight: 46),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 20, color: iconColor),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primaryText,
+              Icon(icon, size: 19, color: iconColor),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryText,
+                  ),
                 ),
               ),
             ],
@@ -797,64 +1201,181 @@ class _SourceButton extends StatelessWidget {
   }
 }
 
-class _SurveySwitchTile extends StatelessWidget {
-  const _SurveySwitchTile({
+class _SmartSurveyQuestionCard extends StatelessWidget {
+  const _SmartSurveyQuestionCard({
     required this.icon,
     required this.question,
+    required this.description,
+    required this.isCritical,
     required this.value,
     required this.onChanged,
   });
 
   final IconData icon;
   final String question;
-  final bool value;
-  final ValueChanged<bool> onChanged;
+  final String description;
+  final bool isCritical;
+  final SurveyAnswer value;
+  final ValueChanged<SurveyAnswer> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.background,
-      shape: RoundedRectangleBorder(
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.background,
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFCBD5E1)),
+        border: Border.all(
+          color: isCritical && value == SurveyAnswer.yes
+              ? AppColors.criticalRed
+              : const Color(0xFFCBD5E1),
+          width: isCritical && value == SurveyAnswer.yes ? 1.5 : 1.0,
+        ),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => onChanged(!value),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
                 icon,
-                size: 22,
-                color: value
-                    ? AppColors.emergencyRed
+                size: 20,
+                color: isCritical
+                    ? AppColors.criticalRed
                     : const Color(0xFF283044),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  question,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.primaryText,
-                    height: 1.35,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            question,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryText,
+                            ),
+                          ),
+                        ),
+                        if (isCritical) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.criticalRed,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'KRİTİK',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.secondaryText,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Switch(
-                value: value,
-                onChanged: onChanged,
-                activeThumbColor: Colors.white,
-                activeTrackColor: AppColors.emergencyRed,
-                inactiveThumbColor: const Color(0xFF6F778E),
-                inactiveTrackColor: const Color(0xFFE2E8F0),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _AnswerOptionButton(
+                label: 'Evet',
+                isSelected: value == SurveyAnswer.yes,
+                selectedColor: isCritical
+                    ? AppColors.criticalRed
+                    : AppColors.cautionAmber,
+                onTap: () => onChanged(SurveyAnswer.yes),
+              ),
+              const SizedBox(width: 6),
+              _AnswerOptionButton(
+                label: 'Hayır',
+                isSelected: value == SurveyAnswer.no,
+                selectedColor: AppColors.safeGreen,
+                onTap: () => onChanged(SurveyAnswer.no),
+              ),
+              const SizedBox(width: 6),
+              _AnswerOptionButton(
+                label: 'Emin Değilim',
+                isSelected: value == SurveyAnswer.unsure,
+                selectedColor: const Color(0xFF475569),
+                onTap: () => onChanged(SurveyAnswer.unsure),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnswerOptionButton extends StatelessWidget {
+  const _AnswerOptionButton({
+    required this.label,
+    required this.isSelected,
+    required this.selectedColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final Color selectedColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Material(
+        color: isSelected ? selectedColor : AppColors.surface,
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: isSelected ? selectedColor : const Color(0xFFCBD5E1),
+              ),
+            ),
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? Colors.white : AppColors.primaryText,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -873,31 +1394,32 @@ class _DashedRRectPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(1),
-      Radius.circular(radius),
-    );
-    final path = Path()..addRRect(rrect);
     final paint = Paint()
       ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke;
 
-    const dashWidth = 7.0;
-    const dashSpace = 5.0;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          Radius.circular(radius),
+        ),
+      );
+
     for (final metric in path.computeMetrics()) {
       double distance = 0;
+      const dashLength = 7.0;
+      const gapLength = 5.0;
       while (distance < metric.length) {
-        final next = (distance + dashWidth).clamp(0.0, metric.length);
+        final next = (distance + dashLength).clamp(0.0, metric.length);
         canvas.drawPath(metric.extractPath(distance, next), paint);
-        distance += dashWidth + dashSpace;
+        distance += dashLength + gapLength;
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) {
-    return oldDelegate.color != color || oldDelegate.radius != radius;
-  }
+  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }

@@ -8,8 +8,10 @@ import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/pdf_report_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/annotated_photo_viewer.dart';
+import '../widgets/report_badges.dart';
 
-/// CrisisTriage-AI analiz sonucu ekranı (5._analiz_sonucu.html tasarımına uyumlu).
+/// CrisisTriage-AI analiz sonucu ekranı (v3.0 — çoklu fotoğraf, yasal uyarı, mühendise gönderim).
 class ResultScreen extends StatefulWidget {
   const ResultScreen({
     super.key,
@@ -52,6 +54,27 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _isSaving = false;
   bool _isExportingPdf = false;
   bool _showBoxes = true;
+  int _selectedPhotoIndex = 0;
+
+  List<ReportPhoto> _buildDisplayPhotos(TriageResult result) {
+    if (result.photos.isNotEmpty) {
+      return result.photos;
+    }
+    if (result.imagePath != null && result.imagePath!.isNotEmpty) {
+      return [
+        ReportPhoto(
+          id: '${result.id}-legacy',
+          localPath: result.imagePath,
+          photoType: 'Bina Fotoğrafı',
+          width: result.imageWidth,
+          height: result.imageHeight,
+          worstSeverity: result.effectiveTriageCode,
+          detections: result.aiDetections,
+        ),
+      ];
+    }
+    return const [];
+  }
 
   String _formatTurkishDate(DateTime date) {
     final month = _turkishMonths[date.month - 1];
@@ -104,8 +127,8 @@ class _ResultScreenState extends State<ResultScreen> {
       SnackBar(
         content: Text(
           syncedRemote
-              ? 'Rapor cihaza ve sunucu veritabanına kaydedildi.'
-              : 'Rapor yerel geçmişe kaydedildi.',
+              ? 'Rapor kaydedildi ve mühendis onay sırasına (PENDING_REVIEW) gönderildi.'
+              : 'Rapor yerel geçmişe kaydedildi (çevrimdışı).',
         ),
       ),
     );
@@ -113,11 +136,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Future<void> _shareReport() async {
     final result = widget.result;
-    final visuals = _TriageVisuals.fromCode(result.triageCode);
-    final label = (result.buildingLabel != null &&
-            result.buildingLabel!.trim().isNotEmpty)
-        ? result.buildingLabel!.trim()
-        : 'Belirtilmedi';
+    final visuals = _TriageVisuals.fromCode(result.effectiveTriageCode);
 
     final detectionsText = result.aiDetections.isEmpty
         ? 'Belirgin yapısal çatlak tespit edilmedi.'
@@ -126,30 +145,36 @@ class _ResultScreenState extends State<ResultScreen> {
             .join('\n');
 
     final survey = result.surveySummary;
-    final surveyItems = <String>[
-      if (survey.doorJammed) 'Kapı/pencere sıkışması',
-      if (survey.rebarVisible) 'Demir donatı görünürlüğü',
-      if (survey.xCracks) 'Çapraz (X) çatlak',
-      if (survey.buildingTilted) 'Binada eğilme',
-    ];
-    final surveyText =
-        surveyItems.isEmpty ? 'Kritik belirti işaretlenmedi' : surveyItems.join(', ');
+    final surveyLines = [
+      '- Kapı/pencere sıkışması: ${survey.resolvedDoorJammed.labelTr}',
+      '- Demir donatı görünürlüğü: ${survey.resolvedRebarVisible.labelTr}',
+      '- Çapraz (X) çatlak: ${survey.resolvedXCracks.labelTr}',
+      '- Binada eğilme: ${survey.resolvedBuildingTilted.labelTr}',
+    ].join('\n');
 
     final gpsLine = result.hasLocation
         ? '\nGPS: ${result.latitude!.toStringAsFixed(6)}, ${result.longitude!.toStringAsFixed(6)}\nHarita: ${result.googleMapsUrl}'
         : '';
 
+    final floorLine =
+        result.floorCount != null ? '\nKat Sayısı: ${result.floorCount}' : '';
+    final uavtLine = (result.uavtCode != null && result.uavtCode!.trim().isNotEmpty)
+        ? '\nUAVT Kodu (Manuel): ${result.uavtCode}'
+        : '';
+
     final reportSummary = '''
-CrisisTriage-AI — Yapısal Hasar Raporu
+CrisisTriage-AI — Yapısal Hasar Ön Değerlendirme Raporu
 Rapor No: #TRJ-${_shortReportId(result.id)}
 Tarih: ${_formatTurkishDate(result.createdAt)}
-Bina / Konum: $label$gpsLine
+Bina / Konum: ${result.displayTitle}$floorLine$uavtLine$gpsLine
+İş Akışı Durumu: ${result.workflowLabelTr}
 Durum: ${visuals.bannerTitle} (${visuals.bannerSubtitle})
 
 Yapay Zekâ (YOLOv8) Tespitleri:
 $detectionsText
 
-Saha Anketi Bulguları: $surveyText
+Akıllı Saha Anketi:
+$surveyLines
 
 Tavsiye: ${result.recommendation}
 '''
@@ -208,7 +233,8 @@ Tavsiye: ${result.recommendation}
   @override
   Widget build(BuildContext context) {
     final result = widget.result;
-    final visuals = _TriageVisuals.fromCode(result.triageCode);
+    final visuals = _TriageVisuals.fromCode(result.effectiveTriageCode);
+    final displayPhotos = _buildDisplayPhotos(result);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -226,16 +252,34 @@ Tavsiye: ${result.recommendation}
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _buildStatusBanner(visuals),
+                        const SizedBox(height: 10),
+                        _buildWorkflowComparisonCard(result),
+                        if (result.isRed) ...[
+                          const SizedBox(height: 10),
+                          _buildRedEmergencyWarning(),
+                        ],
                         if (result.hasLocation) ...[
                           const SizedBox(height: 12),
                           _buildLocationChip(result),
                         ],
-                        const SizedBox(height: 16),
-                        _buildPhotoCard(result),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
+                        _buildPhotoGalleryCard(result, displayPhotos),
+                        const SizedBox(height: 14),
                         _buildFindingsCard(result),
-                        const SizedBox(height: 16),
+                        if (result.engineerNote != null &&
+                            result.engineerNote!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _buildEngineerNoteCard(result),
+                        ],
+                        if (result.fieldNote != null &&
+                            result.fieldNote!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _buildFieldNoteCard(result),
+                        ],
+                        const SizedBox(height: 14),
                         _buildAdviceCard(result, visuals),
+                        const SizedBox(height: 14),
+                        _buildLegalDisclaimerCard(),
                         const SizedBox(height: 8),
                       ],
                     ),
@@ -302,7 +346,7 @@ Tavsiye: ${result.recommendation}
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                         color: Color(0xFF283044),
                         fontFeatures: [FontFeature.tabularFigures()],
@@ -387,7 +431,7 @@ Tavsiye: ${result.recommendation}
                 Text(
                   visuals.bannerTitle,
                   style: const TextStyle(
-                    fontSize: 20,
+                    fontSize: 19,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
@@ -396,13 +440,107 @@ Tavsiye: ${result.recommendation}
                 Text(
                   visuals.bannerSubtitle,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                     color: Colors.white,
                     height: 1.35,
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorkflowComparisonCard(TriageResult result) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: _cardDecoration(),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          WorkflowStatusPill(status: result.workflowStatus),
+          if (result.finalTriageCode != null) ...[
+            _MiniLabelPill(
+              label: 'Yapay Zekâ: ${AppTheme.triageLabelTr(result.resolvedAiTriageCode)}',
+              bgColor: const Color(0xFFF1F5F9),
+              textColor: AppColors.primaryText,
+            ),
+            _MiniLabelPill(
+              label: 'Mühendis: ${AppTheme.triageLabelTr(result.finalTriageCode!)}',
+              bgColor: const Color(0xFFEFF6FF),
+              textColor: const Color(0xFF1E40AF),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRedEmergencyWarning() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.criticalRedBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.criticalRed,
+          width: 1.4,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.emergency_rounded,
+                color: AppColors.criticalRed,
+                size: 22,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'ACİL GÜVENLİK UYARISI',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.criticalRed,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Kritik hasar göstergeleri tespit edildi. Can güvenliğiniz için binayı derhal terk edin, içeri girmeyin ve acil durumda 112\'yi arayın.',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF450A0A),
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 42,
+            child: ElevatedButton.icon(
+              onPressed: () => showEmergencyDialog(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.criticalRed,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
+              label: const Text(
+                '112 / AFAD Acil Yardım',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -438,7 +576,7 @@ Tavsiye: ${result.recommendation}
             ),
           ),
           const Text(
-            'Harita linki paylaşıma eklenir',
+            'Harita linki eklenir',
             style: TextStyle(
               fontSize: 11,
               color: AppColors.secondaryText,
@@ -449,20 +587,41 @@ Tavsiye: ${result.recommendation}
     );
   }
 
-  Widget _buildPhotoCard(TriageResult result) {
-    final filePath = result.imagePath;
-    final hasFile = filePath != null &&
-        filePath.isNotEmpty &&
-        File(filePath).existsSync();
-    final hasLabel = result.buildingLabel != null &&
-        result.buildingLabel!.trim().isNotEmpty;
-    final hasBboxes = result.aiDetections.any((d) => d.hasValidBbox);
+  Widget _buildPhotoGalleryCard(
+    TriageResult result,
+    List<ReportPhoto> displayPhotos,
+  ) {
+    if (displayPhotos.isEmpty) {
+      return Container(
+        height: 180,
+        decoration: _cardDecoration(),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.apartment_rounded,
+              size: 44,
+              color: AppColors.secondaryText,
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Fotoğraf önizlemesi mevcut değil',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.secondaryText,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
-    final maxConfidence = result.aiDetections.isEmpty
-        ? null
-        : result.aiDetections
-            .map((d) => d.confidencePercent)
-            .reduce((a, b) => a > b ? a : b);
+    final safeIndex = _selectedPhotoIndex.clamp(0, displayPhotos.length - 1);
+    final activePhoto = displayPhotos[safeIndex];
+    final activeDetections = activePhoto.detections.isNotEmpty
+        ? activePhoto.detections
+        : (displayPhotos.length == 1 ? result.aiDetections : <AiDetection>[]);
+    final hasBboxes = activeDetections.any((d) => d.hasValidBbox);
 
     return Container(
       decoration: _cardDecoration(),
@@ -472,178 +631,173 @@ Tavsiye: ${result.recommendation}
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GestureDetector(
-              onTap: hasFile
-                  ? () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => _FullscreenAnnotatedPhotoScreen(
-                            imagePath: filePath,
-                            detections: result.aiDetections,
-                            imageWidth: result.imageWidth,
-                            imageHeight: result.imageHeight,
-                            initialShowBoxes: _showBoxes,
-                          ),
-                        ),
-                      );
-                    }
-                  : null,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FullscreenAnnotatedPhotoScreen(
+                      localPath: activePhoto.localPath,
+                      networkUrl: activePhoto.photoUrl,
+                      detections: activeDetections,
+                      imageWidth: activePhoto.width ?? result.imageWidth,
+                      imageHeight: activePhoto.height ?? result.imageHeight,
+                      initialShowBoxes: _showBoxes,
+                      title: 'Fotoğraf ${safeIndex + 1}/${displayPhotos.length}',
+                    ),
+                  ),
+                );
+              },
               child: SizedBox(
-                height: 260,
+                height: 250,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (hasFile)
-                      _AnnotatedPhotoCanvas(
-                        imagePath: filePath,
-                        detections: result.aiDetections,
-                        imageWidth: result.imageWidth,
-                        imageHeight: result.imageHeight,
-                        showBoxes: _showBoxes && hasBboxes,
-                      )
-                    else
-                      Container(
-                        color: const Color(0xFFF1F5F9),
-                        child: const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.apartment_rounded,
-                              size: 44,
-                              color: AppColors.secondaryText,
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              'Fotoğraf önizlemesi mevcut değil',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppColors.secondaryText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (hasLabel || hasFile)
-                      Positioned(
-                        top: 10,
-                        left: 10,
-                        right: 10,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            if (hasLabel)
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryText
-                                        .withValues(alpha: 0.78),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.location_on_outlined,
-                                        size: 14,
-                                        color: Colors.white,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          result.buildingLabel!.trim(),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            else
-                              const SizedBox.shrink(),
-                            if (hasFile) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryText
-                                      .withValues(alpha: 0.78),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.fullscreen,
-                                      size: 15,
-                                      color: Colors.white,
-                                    ),
-                                    SizedBox(width: 3),
-                                    Text(
-                                      'Tam Ekran',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    if (result.aiDetections.isNotEmpty && !hasBboxes)
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: 12,
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: result.aiDetections.take(3).map((det) {
-                            final severity = _severityColors(det.damageType);
-                            return Container(
+                    AnnotatedPhotoCanvas(
+                      localPath: activePhoto.localPath,
+                      networkUrl: activePhoto.photoUrl,
+                      detections: activeDetections,
+                      imageWidth: activePhoto.width ?? result.imageWidth,
+                      imageHeight: activePhoto.height ?? result.imageHeight,
+                      showBoxes: _showBoxes && hasBboxes,
+                    ),
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      right: 10,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: severity.chipBg,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: severity.border),
+                                color: AppColors.primaryText
+                                    .withValues(alpha: 0.8),
+                                borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                '${det.damageType} %${det.confidencePercent}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: severity.chipFg,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                '${safeIndex + 1}/${displayPhotos.length} • ${activePhoto.photoType}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
                                 ),
                               ),
-                            );
-                          }).toList(),
-                        ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.primaryText.withValues(alpha: 0.8),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.fullscreen,
+                                  size: 15,
+                                  color: Colors.white,
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Büyüt',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),
             ),
+            if (activePhoto.caption != null &&
+                activePhoto.caption!.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Text(
+                  activePhoto.caption!.trim(),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontStyle: FontStyle.italic,
+                    color: AppColors.secondaryText,
+                  ),
+                ),
+              ),
+            if (displayPhotos.length > 1)
+              SizedBox(
+                height: 70,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                  itemCount: displayPhotos.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final item = displayPhotos[index];
+                    final selected = index == safeIndex;
+                    final hasLocal = item.localPath != null &&
+                        item.localPath!.isNotEmpty &&
+                        File(item.localPath!).existsSync();
+
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _selectedPhotoIndex = index;
+                        });
+                      },
+                      child: Container(
+                        width: 54,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: selected
+                                ? AppColors.emergencyRed
+                                : const Color(0xFFCBD5E1),
+                            width: selected ? 2.2 : 1.0,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: hasLocal
+                              ? Image.file(
+                                  File(item.localPath!),
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(
+                                  color: const Color(0xFFF1F5F9),
+                                  child: Center(
+                                    child: Text(
+                                      '#${index + 1}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryText,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: const BoxDecoration(
@@ -656,14 +810,11 @@ Tavsiye: ${result.recommendation}
                 children: [
                   Expanded(
                     child: Text(
-                      maxConfidence != null
-                          ? 'Model: YOLOv8 • Güven: %$maxConfidence'
-                          : 'Model: YOLOv8 • Tespit: 0',
+                      'YOLOv8 • ${activeDetections.length} tespit (Toplam: ${result.aiDetections.length})',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF283044),
-                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
@@ -707,10 +858,8 @@ Tavsiye: ${result.recommendation}
 
   Widget _buildFindingsCard(TriageResult result) {
     final survey = result.surveySummary;
-    final hasAnySurveyFlag = survey.doorJammed ||
-        survey.rebarVisible ||
-        survey.xCracks ||
-        survey.buildingTilted;
+    final hasMetadata = result.floorCount != null ||
+        (result.uavtCode != null && result.uavtCode!.trim().isNotEmpty);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -730,28 +879,57 @@ Tavsiye: ${result.recommendation}
                 child: Text(
                   'Yapay Zekâ ve Anket Bulguları',
                   style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryText,
                   ),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _MiniLabelPill(
+                label: 'Bina: ${result.displayTitle}',
+                bgColor: const Color(0xFFF1F5F9),
+                textColor: AppColors.primaryText,
+              ),
+              if (result.floorCount != null)
+                _MiniLabelPill(
+                  label: 'Kat Sayısı: ${result.floorCount}',
+                  bgColor: const Color(0xFFF1F5F9),
+                  textColor: AppColors.primaryText,
+                ),
+              if (hasMetadata &&
+                  result.uavtCode != null &&
+                  result.uavtCode!.trim().isNotEmpty)
+                _MiniLabelPill(
+                  label: 'UAVT (Manuel): ${result.uavtCode!.trim()}',
+                  bgColor: const Color(0xFFF1F5F9),
+                  textColor: AppColors.secondaryText,
+                ),
+            ],
+          ),
           const SizedBox(height: 12),
           if (result.aiDetections.isEmpty)
             const _FindingTile(
               icon: Icons.verified_outlined,
-              iconColor: Color(0xFF003914),
-              backgroundColor: Color(0xFFC5FFC8),
-              textColor: Color(0xFF003914),
+              iconColor: Color(0xFF14532D),
+              backgroundColor: Color(0xFFDCFCE7),
+              textColor: Color(0xFF14532D),
               title: 'Belirgin Yapısal Çatlak Tespit Edilmedi',
               subtitle:
-                  'Fotoğrafta YOLOv8 tarafından yüksek riskli çatlak görülmedi.',
+                  'Fotoğraflarda YOLOv8 tarafından yüksek riskli çatlak görülmedi.',
             )
           else
             ...result.aiDetections.map((det) {
               final severity = _severityColors(det.damageType);
+              final photoTag = det.photoIndex != null
+                  ? 'Fotoğraf #${det.photoIndex! + 1} • '
+                  : '';
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _FindingTile(
@@ -761,64 +939,164 @@ Tavsiye: ${result.recommendation}
                   textColor: severity.tileText,
                   title: det.damageType,
                   subtitle:
-                      'YOLOv8 yapay zekâ tespiti (%${det.confidencePercent} güven)',
+                      '${photoTag}YOLOv8 tespiti (%${det.confidencePercent} güven)',
                 ),
               );
             }),
-          if (survey.rebarVisible) ...[
+          const Divider(height: 20),
+          const Text(
+            'Akıllı Saha Anketi Yanıtları',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primaryText,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _SurveyAnswerRow(
+            label: 'Kapı veya pencereler sıkışmış mı?',
+            answer: survey.resolvedDoorJammed,
+            isCritical: false,
+          ),
+          const SizedBox(height: 6),
+          _SurveyAnswerRow(
+            label: 'Demir donatı (inşaat demiri) görünüyor mu?',
+            answer: survey.resolvedRebarVisible,
+            isCritical: true,
+          ),
+          const SizedBox(height: 6),
+          _SurveyAnswerRow(
+            label: 'Duvarda çapraz (X şeklinde) çatlak var mı?',
+            answer: survey.resolvedXCracks,
+            isCritical: false,
+          ),
+          const SizedBox(height: 6),
+          _SurveyAnswerRow(
+            label: 'Binada gözle görülür eğilme var mı?',
+            answer: survey.resolvedBuildingTilted,
+            isCritical: true,
+          ),
+          if (survey.unsureCount >= 2) ...[
             const SizedBox(height: 8),
-            _FindingTile(
-              icon: Icons.grid_on_outlined,
-              iconColor: AppColors.criticalRed,
-              backgroundColor: const Color(0xFFFFEDEA).withValues(alpha: 0.7),
-              textColor: const Color(0xFF690005),
-              title: 'Demir Donatı Açığa Çıkmış',
-              subtitle: 'Saha anketi: beton kabuk dökülmesi veya donatı görünür',
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.cautionAmberBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '${survey.unsureCount} soru "Emin Değilim" olarak işaretlendiğinden tedbirli değerlendirme uygulanmıştır.',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF92400E),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
           ],
-          if (survey.buildingTilted) ...[
-            const SizedBox(height: 8),
-            _FindingTile(
-              icon: Icons.domain_disabled_outlined,
-              iconColor: AppColors.criticalRed,
-              backgroundColor: const Color(0xFFFFEDEA).withValues(alpha: 0.7),
-              textColor: const Color(0xFF690005),
-              title: 'Binada Gözle Görülür Eğilme',
-              subtitle: 'Saha anketi: yapısal eğilme belirtisi bildirildi',
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEngineerNoteCard(TriageResult result) {
+    final name = result.engineerName?.trim() ?? 'İnşaat Mühendisi';
+    final imo = result.engineerImoNo?.trim();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.verified_rounded, color: Color(0xFF1E40AF), size: 20),
+              SizedBox(width: 8),
+              Text(
+                'İnşaat Mühendisi Teknik Notu',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1E40AF),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            result.engineerNote!.trim(),
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF1E3A8A),
+              height: 1.4,
             ),
-          ],
-          if (survey.xCracks) ...[
-            const SizedBox(height: 8),
-            _FindingTile(
-              icon: Icons.crisis_alert_outlined,
-              iconColor: const Color(0xFF6E3900),
-              backgroundColor: const Color(0xFFFFEDE3).withValues(alpha: 0.8),
-              textColor: const Color(0xFF6E3900),
-              title: 'Duvarda Çapraz (X) Çatlak',
-              subtitle: 'Saha anketi: kesme çatlağı gözlemlendi',
+          ),
+          const SizedBox(height: 6),
+          Text(
+            imo != null && imo.isNotEmpty ? '$name • $imo' : name,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1E40AF),
             ),
-          ],
-          if (survey.doorJammed) ...[
-            const SizedBox(height: 8),
-            const _FindingTile(
-              icon: Icons.door_front_door_outlined,
-              iconColor: Color(0xFF283044),
-              backgroundColor: Color(0xFFF1F5F9),
-              textColor: AppColors.primaryText,
-              title: 'Kapı ve Pencerelerde Sıkışma',
-              subtitle: 'Saha anketi: kat düzleminde deformasyon göstergesi',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFieldNoteCard(TriageResult result) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: const Color(0xFFA7F3D0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.health_and_safety_rounded,
+                color: Color(0xFF065F46),
+                size: 20,
+              ),
+              SizedBox(width: 8),
+              Text(
+                'AFAD Saha Ekibi Notu',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF065F46),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            result.fieldNote!.trim(),
+            style: const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF064E3B),
+              height: 1.4,
             ),
-          ],
-          if (!hasAnySurveyFlag) ...[
-            const SizedBox(height: 8),
-            const _FindingTile(
-              icon: Icons.checklist_rtl_outlined,
-              iconColor: Color(0xFF283044),
-              backgroundColor: Color(0xFFF1F5F9),
-              textColor: AppColors.primaryText,
-              title: 'Ankette Kritik Belirti İşaretlenmedi',
-              subtitle:
-                  'Kullanıcı tarafından ek yapısal deformasyon belirtisi bildirilmedi.',
+          ),
+          if (result.fieldTeamName != null &&
+              result.fieldTeamName!.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              result.fieldTeamName!.trim(),
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF065F46),
+              ),
             ),
           ],
         ],
@@ -850,20 +1128,66 @@ Tavsiye: ${result.recommendation}
               Text(
                 'Güvenlik Tavsiyesi',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w700,
                   color: visuals.onContainerColor,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             result.recommendation,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13.5,
               color: visuals.onContainerColor,
               height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLegalDisclaimerCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.gavel_rounded,
+            size: 19,
+            color: AppColors.secondaryText,
+          ),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Yasal Uyarı — Ön Değerlendirme',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryText,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Bu sonuç yapay zekâ ve kullanıcı beyanına dayalı bir ön triyajdır; resmi yapısal güvenlik raporu yerine geçmez. Kaydın AFAD öncelik haritasında görünmesi için yetkili inşaat mühendisi onayı zorunludur.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.secondaryText,
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -892,10 +1216,10 @@ Tavsiye: ${result.recommendation}
                     onPressed: (_isSaved || _isSaving) ? null : _saveReport,
                     style: OutlinedButton.styleFrom(
                       backgroundColor: _isSaved
-                          ? const Color(0xFFC5FFC8)
+                          ? const Color(0xFFDCFCE7)
                           : AppColors.surface,
                       foregroundColor: _isSaved
-                          ? const Color(0xFF003914)
+                          ? const Color(0xFF14532D)
                           : AppColors.primaryText,
                       side: BorderSide(
                         color: _isSaved
@@ -915,16 +1239,16 @@ Tavsiye: ${result.recommendation}
                           )
                         : Icon(
                             _isSaved
-                                ? Icons.bookmark_added
-                                : Icons.bookmark_add_outlined,
-                            size: 20,
+                                ? Icons.mark_email_read_outlined
+                                : Icons.send_outlined,
+                            size: 19,
                           ),
                     label: Text(
-                      _isSaved ? 'Kaydedildi' : 'Raporu Kaydet',
+                      _isSaved ? 'Mühendise Gönderildi' : 'Mühendise Gönder',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -945,13 +1269,13 @@ Tavsiye: ${result.recommendation}
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    icon: const Icon(Icons.share_location, size: 20),
+                    icon: const Icon(Icons.share_location, size: 19),
                     label: const Text(
                       'Konum ile Paylaş',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -969,9 +1293,6 @@ Tavsiye: ${result.recommendation}
     final lower = damageType.toLowerCase();
     if (lower.contains('major') || lower.contains('severe')) {
       return _SeverityPalette(
-        chipBg: AppColors.criticalRed,
-        chipFg: Colors.white,
-        border: Colors.white.withValues(alpha: 0.4),
         tileBg: const Color(0xFFFFEDEA).withValues(alpha: 0.7),
         tileText: const Color(0xFF690005),
         iconColor: AppColors.criticalRed,
@@ -980,22 +1301,16 @@ Tavsiye: ${result.recommendation}
     }
     if (lower.contains('moderate') || lower.contains('crack')) {
       return _SeverityPalette(
-        chipBg: const Color(0xFFFFEDE3),
-        chipFg: const Color(0xFF6E3900),
-        border: AppColors.cautionAmber,
         tileBg: const Color(0xFFFFEDE3).withValues(alpha: 0.8),
         tileText: const Color(0xFF6E3900),
         iconColor: AppColors.cautionAmber,
         icon: Icons.warning_amber_rounded,
       );
     }
-    return _SeverityPalette(
-      chipBg: AppColors.primaryText.withValues(alpha: 0.85),
-      chipFg: Colors.white,
-      border: Colors.white.withValues(alpha: 0.35),
-      tileBg: const Color(0xFFF1F5F9),
+    return const _SeverityPalette(
+      tileBg: Color(0xFFF1F5F9),
       tileText: AppColors.primaryText,
-      iconColor: const Color(0xFF283044),
+      iconColor: Color(0xFF283044),
       icon: Icons.analytics_outlined,
     );
   }
@@ -1010,6 +1325,96 @@ Tavsiye: ${result.recommendation}
           color: AppColors.primaryText.withValues(alpha: 0.06),
           blurRadius: 8,
           offset: const Offset(0, 2),
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniLabelPill extends StatelessWidget {
+  const _MiniLabelPill({
+    required this.label,
+    required this.bgColor,
+    required this.textColor,
+  });
+
+  final String label;
+  final Color bgColor;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: textColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _SurveyAnswerRow extends StatelessWidget {
+  const _SurveyAnswerRow({
+    required this.label,
+    required this.answer,
+    required this.isCritical,
+  });
+
+  final String label;
+  final SurveyAnswer answer;
+  final bool isCritical;
+
+  @override
+  Widget build(BuildContext context) {
+    late final Color bg;
+    late final Color fg;
+    switch (answer) {
+      case SurveyAnswer.yes:
+        bg = isCritical ? AppColors.criticalRedBg : AppColors.cautionAmberBg;
+        fg = isCritical ? AppColors.criticalRed : const Color(0xFF92400E);
+      case SurveyAnswer.unsure:
+        bg = const Color(0xFFE2E8F0);
+        fg = const Color(0xFF334155);
+      case SurveyAnswer.no:
+        bg = const Color(0xFFDCFCE7);
+        fg = const Color(0xFF14532D);
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.primaryText,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            answer.labelTr,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: fg,
+            ),
+          ),
         ),
       ],
     );
@@ -1057,8 +1462,8 @@ class _TriageVisuals {
       default:
         return const _TriageVisuals(
           bannerColor: AppColors.safeGreen,
-          containerColor: Color(0xFFC5FFC8),
-          onContainerColor: Color(0xFF003914),
+          containerColor: Color(0xFFDCFCE7),
+          onContainerColor: Color(0xFF14532D),
           bannerTitle: 'TRİYAJ KODU: YEŞİL',
           bannerSubtitle: 'Düşük Risk — Ön Değerlendirme Güvenli',
           icon: Icons.verified_user_outlined,
@@ -1069,18 +1474,12 @@ class _TriageVisuals {
 
 class _SeverityPalette {
   const _SeverityPalette({
-    required this.chipBg,
-    required this.chipFg,
-    required this.border,
     required this.tileBg,
     required this.tileText,
     required this.iconColor,
     required this.icon,
   });
 
-  final Color chipBg;
-  final Color chipFg;
-  final Color border;
   final Color tileBg;
   final Color tileText;
   final Color iconColor;
@@ -1145,237 +1544,6 @@ class _FindingTile extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AnnotatedPhotoCanvas extends StatelessWidget {
-  const _AnnotatedPhotoCanvas({
-    required this.imagePath,
-    required this.detections,
-    required this.imageWidth,
-    required this.imageHeight,
-    required this.showBoxes,
-  });
-
-  final String imagePath;
-  final List<AiDetection> detections;
-  final int? imageWidth;
-  final int? imageHeight;
-  final bool showBoxes;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.primaryText,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.file(
-            File(imagePath),
-            fit: BoxFit.contain,
-            width: double.infinity,
-            height: double.infinity,
-          ),
-          if (showBoxes)
-            CustomPaint(
-              painter: _BoundingBoxPainter(
-                detections: detections,
-                imageWidth: imageWidth,
-                imageHeight: imageHeight,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BoundingBoxPainter extends CustomPainter {
-  const _BoundingBoxPainter({
-    required this.detections,
-    required this.imageWidth,
-    required this.imageHeight,
-  });
-
-  final List<AiDetection> detections;
-  final int? imageWidth;
-  final int? imageHeight;
-
-  Color _colorForDamage(String damageType) {
-    final lower = damageType.toLowerCase();
-    if (lower.contains('major') || lower.contains('severe')) {
-      return AppColors.criticalRed;
-    }
-    if (lower.contains('moderate') || lower.contains('crack')) {
-      return AppColors.cautionAmber;
-    }
-    return const Color(0xFF38BDF8);
-  }
-
-  Rect _fittedImageRect(Size canvasSize) {
-    if (imageWidth == null ||
-        imageHeight == null ||
-        imageWidth! <= 0 ||
-        imageHeight! <= 0) {
-      return Offset.zero & canvasSize;
-    }
-
-    final fitted = applyBoxFit(
-      BoxFit.contain,
-      Size(imageWidth!.toDouble(), imageHeight!.toDouble()),
-      canvasSize,
-    );
-    final dest = fitted.destination;
-    final dx = (canvasSize.width - dest.width) / 2;
-    final dy = (canvasSize.height - dest.height) / 2;
-    return Rect.fromLTWH(dx, dy, dest.width, dest.height);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final imageRect = _fittedImageRect(size);
-
-    for (final det in detections) {
-      if (!det.hasValidBbox) continue;
-      final bbox = det.bbox!;
-      final x1 = bbox[0].clamp(0.0, 1.0);
-      final y1 = bbox[1].clamp(0.0, 1.0);
-      final x2 = bbox[2].clamp(0.0, 1.0);
-      final y2 = bbox[3].clamp(0.0, 1.0);
-
-      final rect = Rect.fromLTRB(
-        imageRect.left + x1 * imageRect.width,
-        imageRect.top + y1 * imageRect.height,
-        imageRect.left + x2 * imageRect.width,
-        imageRect.top + y2 * imageRect.height,
-      );
-
-      final color = _colorForDamage(det.damageType);
-
-      final fillPaint = Paint()
-        ..color = color.withValues(alpha: 0.14)
-        ..style = PaintingStyle.fill;
-      final strokePaint = Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4;
-
-      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
-      canvas.drawRRect(rrect, fillPaint);
-      canvas.drawRRect(rrect, strokePaint);
-
-      final labelText = '${det.damageType} %${det.confidencePercent}';
-      final textPainter = TextPainter(
-        text: TextSpan(
-          text: labelText,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout(maxWidth: (size.width - 16).clamp(60.0, size.width));
-
-      final tagWidth = textPainter.width + 12;
-      final tagHeight = textPainter.height + 6;
-      final tagLeft = rect.left.clamp(
-        4.0,
-        (size.width - tagWidth - 4).clamp(4.0, size.width),
-      );
-      final preferredTop = rect.top - tagHeight - 2;
-      final tagTop = preferredTop >= 4
-          ? preferredTop
-          : (rect.top + 4).clamp(4.0, size.height - tagHeight - 4);
-
-      final tagRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(tagLeft, tagTop, tagWidth, tagHeight),
-        const Radius.circular(5),
-      );
-      canvas.drawRRect(
-        tagRect,
-        Paint()..color = color.withValues(alpha: 0.94),
-      );
-      textPainter.paint(canvas, Offset(tagLeft + 6, tagTop + 3));
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _BoundingBoxPainter oldDelegate) {
-    return oldDelegate.detections != detections ||
-        oldDelegate.imageWidth != imageWidth ||
-        oldDelegate.imageHeight != imageHeight;
-  }
-}
-
-class _FullscreenAnnotatedPhotoScreen extends StatefulWidget {
-  const _FullscreenAnnotatedPhotoScreen({
-    required this.imagePath,
-    required this.detections,
-    required this.imageWidth,
-    required this.imageHeight,
-    required this.initialShowBoxes,
-  });
-
-  final String imagePath;
-  final List<AiDetection> detections;
-  final int? imageWidth;
-  final int? imageHeight;
-  final bool initialShowBoxes;
-
-  @override
-  State<_FullscreenAnnotatedPhotoScreen> createState() =>
-      _FullscreenAnnotatedPhotoScreenState();
-}
-
-class _FullscreenAnnotatedPhotoScreenState
-    extends State<_FullscreenAnnotatedPhotoScreen> {
-  late bool _showBoxes = widget.initialShowBoxes;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasBboxes = widget.detections.any((d) => d.hasValidBbox);
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: const Text('Fotoğraf İnceleme'),
-        actions: [
-          if (hasBboxes)
-            TextButton.icon(
-              onPressed: () {
-                setState(() {
-                  _showBoxes = !_showBoxes;
-                });
-              },
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              icon: Icon(
-                _showBoxes
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 18,
-              ),
-              label: Text(_showBoxes ? 'Gizle' : 'Göster'),
-            ),
-        ],
-      ),
-      body: InteractiveViewer(
-        minScale: 1.0,
-        maxScale: 4.0,
-        child: Center(
-          child: _AnnotatedPhotoCanvas(
-            imagePath: widget.imagePath,
-            detections: widget.detections,
-            imageWidth: widget.imageWidth,
-            imageHeight: widget.imageHeight,
-            showBoxes: _showBoxes && hasBboxes,
-          ),
-        ),
       ),
     );
   }
