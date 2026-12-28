@@ -47,6 +47,8 @@ dependencies:
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
   url_launcher: ^6.3.3
+  qr_flutter: ^4.1.0
+  connectivity_plus: ^7.3.1
 
 dev_dependencies:
   flutter_test:
