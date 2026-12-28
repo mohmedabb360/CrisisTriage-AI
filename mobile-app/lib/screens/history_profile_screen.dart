@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/triage_result.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/report_badges.dart';
 import '../widgets/server_settings_dialog.dart';
 import 'result_screen.dart';
 
@@ -56,17 +57,6 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
     if (parts.isEmpty) return 'CT';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-  }
-
-  IconData _roleIcon(String role) {
-    switch (role) {
-      case 'İnşaat Mühendisi':
-        return Icons.engineering;
-      case 'Arama Kurtarma':
-        return Icons.health_and_safety_outlined;
-      default:
-        return Icons.person_outline;
-    }
   }
 
   String _formatTurkishDate(DateTime date) {
@@ -149,7 +139,7 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
     final filteredItems = _selectedFilter == 'ALL'
         ? widget.history
         : widget.history
-            .where((item) => item.triageCode == _selectedFilter)
+            .where((item) => item.effectiveTriageCode == _selectedFilter)
             .toList();
 
     return SafeArea(
@@ -243,36 +233,10 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
                     color: AppColors.primaryText,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _roleIcon(widget.session.role),
-                        size: 14,
-                        color: AppColors.emergencyRed,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        widget.session.role,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF283044),
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 6),
+                RoleBadge(
+                  role: widget.session.role,
+                  imoSicilNo: widget.session.imoSicilNo,
                 ),
               ],
             ),
@@ -343,6 +307,7 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(right: 12),
       child: Row(
         children: [
           for (int i = 0; i < filters.length; i++) ...[
@@ -414,10 +379,7 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
   }
 
   Widget _buildReportCard(TriageResult item) {
-    final title = (item.buildingLabel != null &&
-            item.buildingLabel!.trim().isNotEmpty)
-        ? item.buildingLabel!.trim()
-        : 'Yapısal Hasar Analizi';
+    final title = item.displayTitle;
     final filePath = item.imagePath;
     final hasFile = filePath != null &&
         filePath.isNotEmpty &&
@@ -489,8 +451,46 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
+                      if (item.hasLocation) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on_outlined,
+                              size: 13,
+                              color: AppColors.secondaryText,
+                            ),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                '${item.latitude!.toStringAsFixed(4)}, ${item.longitude!.toStringAsFixed(4)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.secondaryText,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 6),
-                      _StatusChip(code: item.triageCode),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          TriageCodePill(
+                            code: item.effectiveTriageCode,
+                            compact: true,
+                          ),
+                          WorkflowStatusPill(
+                            status: item.workflowStatus,
+                            compact: true,
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -549,8 +549,8 @@ class _FilterChipButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          constraints: const BoxConstraints(minHeight: 38),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Center(
             child: Text(
               label,
@@ -563,67 +563,6 @@ class _FilterChipButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.code});
-
-  final String code;
-
-  @override
-  Widget build(BuildContext context) {
-    final normalized = code.trim().toUpperCase();
-    late final Color bg;
-    late final Color fg;
-    late final String label;
-    late final IconData icon;
-
-    switch (normalized) {
-      case 'RED':
-        bg = const Color(0xFFFFEDEA);
-        fg = const Color(0xFF690005);
-        label = 'KIRMIZI';
-        icon = Icons.dangerous;
-      case 'YELLOW':
-        bg = const Color(0xFFFFEDE3);
-        fg = const Color(0xFF6E3900);
-        label = 'SARI';
-        icon = Icons.warning_amber_rounded;
-      case 'GREEN':
-        bg = const Color(0xFFC5FFC8);
-        fg = const Color(0xFF003914);
-        label = 'YEŞİL';
-        icon = Icons.check_circle;
-      default:
-        bg = AppColors.border;
-        fg = AppColors.primaryText;
-        label = normalized.isEmpty ? 'BELİRSİZ' : normalized;
-        icon = Icons.help_outline;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: fg,
-            ),
-          ),
-        ],
       ),
     );
   }

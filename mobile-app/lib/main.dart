@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/role_router.dart';
 import 'services/local_storage_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/crisis_logo.dart';
@@ -82,7 +82,7 @@ class _AuthGateState extends State<AuthGate> {
       return LoginScreen(onAuthSuccess: _handleAuthSuccess);
     }
 
-    return HomeScreen(
+    return RoleRouter(
       session: _session!,
       onLogout: _handleLogout,
     );

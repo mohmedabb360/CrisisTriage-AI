@@ -438,7 +438,11 @@ class TriageResult {
 
   String get displayTitle {
     final label = buildingLabel?.trim();
-    if (label != null && label.isNotEmpty) return label;
+    if (label != null &&
+        label.isNotEmpty &&
+        !label.toLowerCase().startsWith('gps (')) {
+      return label;
+    }
     final suffix = id.length > 6 ? id.substring(id.length - 6) : id;
     return 'Bina Kaydı #$suffix';
   }

@@ -66,7 +66,7 @@ When reaching **Phase 4** (live backend testing on a real Android phone over USB
 
 ### v3.0 Multi-Role & Workflow Architecture (Phases 12–18)
 - [x] **Phase 12 (`feat/phase-12-backend-v3-workflow`):** Backend v3.0 (SQLite migrations, RBAC, 3 demo accounts, multi-photo YOLOv8, 3-choice survey, state machine, HF Space routes) + backward-compatible Flutter models/services — merged to `main`
-- [ ] **Phase 13 (`feat/phase-13-auth-roles-quickfixes`):** Quick UI fixes (`Sarı Kod` stat card, `112 / AFAD`, clean card titles + workflow badges, filter chip spacing, `AFAD / Saha Ekibi` + `İMO Sicil No`), quick demo-login buttons, strict `RoleRouter`
+- [x] **Phase 13 (`feat/phase-13-auth-roles-quickfixes`):** Quick UI fixes (`Sarı Kod` stat card, `112 / AFAD`, clean card titles + workflow badges, filter chip spacing, `AFAD / Saha Ekibi` + `İMO Sicil No`), quick demo-login buttons, strict `RoleRouter` — merged to `main`
 - [ ] **Phase 14 (`feat/phase-14-citizen-assessment-v3`):** 3-section `Fotoğraf Çekim Rehberi`, dynamic multi-photo upload + compression, optional floor count & manual `UAVT`, 3-choice smart survey cards, updated `ResultScreen`
 - [ ] **Phase 15 (`feat/phase-15-engineer-portal`):** Engineer-only portal (`Mühendis Paneli`, `Dosya İnceleme` with zoom/contrast/bboxes + final decision + mock `E-İmza`, confirmed tab, `Profil`)
 - [ ] **Phase 16 (`feat/phase-16-afad-map-missions`):** AFAD-only portal (`Öncelik Haritası` via `flutter_map`, `Saha Görevleri`, `Görev Detayı` with directions/call/field status, `Profil`)
