@@ -4,6 +4,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/triage_result.dart';
 
+/// Uygulama genelinde kullanılan standart kullanıcı rolleri.
+class UserRoles {
+  UserRoles._();
+
+  static const String citizen = 'Vatandaş';
+  static const String engineer = 'İnşaat Mühendisi';
+  static const String afad = 'AFAD / Saha Ekibi';
+
+  static const List<String> all = [
+    citizen,
+    engineer,
+    afad,
+  ];
+
+  /// Eski rol isimlerini (ör. `Arama Kurtarma`) yeni v3.0 karşılığına dönüştürür.
+  static String normalize(String? raw) {
+    final value = (raw ?? '').trim();
+    final lower = value.toLowerCase();
+    if (value == 'Arama Kurtarma' ||
+        lower.contains('afad') ||
+        lower.contains('arama') ||
+        lower.contains('saha')) {
+      return afad;
+    }
+    if (lower.contains('mühendis') || lower.contains('muhendis')) {
+      return engineer;
+    }
+    if (lower.contains('vatandaş') || lower.contains('vatandas')) {
+      return citizen;
+    }
+    return citizen;
+  }
+}
+
 /// Yerel cihazda saklanan aktif kullanıcı oturum bilgisi.
 class UserSession {
   const UserSession({
@@ -13,6 +47,7 @@ class UserSession {
     required this.role,
     required this.isLoggedIn,
     this.accessToken,
+    this.imoSicilNo,
   });
 
   final String fullName;
@@ -21,15 +56,22 @@ class UserSession {
   final String role;
   final bool isLoggedIn;
   final String? accessToken;
+  final String? imoSicilNo;
+
+  String get normalizedRole => UserRoles.normalize(role);
+  bool get isCitizen => normalizedRole == UserRoles.citizen;
+  bool get isEngineer => normalizedRole == UserRoles.engineer;
+  bool get isAfad => normalizedRole == UserRoles.afad;
 
   factory UserSession.fromJson(Map<String, dynamic> json) {
     return UserSession(
       fullName: (json['full_name'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),
       phone: (json['phone'] ?? '').toString(),
-      role: (json['role'] ?? 'İnşaat Mühendisi').toString(),
+      role: UserRoles.normalize(json['role']?.toString()),
       isLoggedIn: json['is_logged_in'] == true,
       accessToken: json['access_token']?.toString(),
+      imoSicilNo: json['imo_sicil_no']?.toString(),
     );
   }
 
@@ -38,10 +80,12 @@ class UserSession {
       'full_name': fullName,
       'email': email,
       'phone': phone,
-      'role': role,
+      'role': UserRoles.normalize(role),
       'is_logged_in': isLoggedIn,
       if (accessToken != null && accessToken!.isNotEmpty)
         'access_token': accessToken,
+      if (imoSicilNo != null && imoSicilNo!.isNotEmpty)
+        'imo_sicil_no': imoSicilNo,
     };
   }
 
@@ -52,6 +96,7 @@ class UserSession {
     String? role,
     bool? isLoggedIn,
     String? accessToken,
+    String? imoSicilNo,
   }) {
     return UserSession(
       fullName: fullName ?? this.fullName,
@@ -60,6 +105,7 @@ class UserSession {
       role: role ?? this.role,
       isLoggedIn: isLoggedIn ?? this.isLoggedIn,
       accessToken: accessToken ?? this.accessToken,
+      imoSicilNo: imoSicilNo ?? this.imoSicilNo,
     );
   }
 }
@@ -84,6 +130,7 @@ class LocalStorageService {
   static const String _accountsKey = 'registered_accounts';
   static const String _historyKey = 'inspection_history';
   static const String _serverUrlKey = 'server_base_url';
+  static const String _photoGuideHiddenKey = 'hide_photo_guide';
 
   String _normalizeEmail(String email) => email.trim().toLowerCase();
 
@@ -112,7 +159,8 @@ class LocalStorageService {
           final legacyEmail =
               _normalizeEmail((legacyDecoded['email'] ?? '').toString());
           final exists = accounts.any(
-            (acc) => _normalizeEmail((acc['email'] ?? '').toString()) == legacyEmail,
+            (acc) =>
+                _normalizeEmail((acc['email'] ?? '').toString()) == legacyEmail,
           );
           if (legacyEmail.isNotEmpty && !exists) {
             accounts.add(legacyDecoded);
@@ -133,13 +181,17 @@ class LocalStorageService {
     required String phone,
     required String role,
     required String password,
+    String? imoSicilNo,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final normalizedEmail = _normalizeEmail(email);
+    final normalizedRole = UserRoles.normalize(role);
+    final cleanedImo = imoSicilNo?.trim();
     final accounts = await _getRegisteredAccounts(prefs);
 
     final alreadyExists = accounts.any(
-      (acc) => _normalizeEmail((acc['email'] ?? '').toString()) == normalizedEmail,
+      (acc) =>
+          _normalizeEmail((acc['email'] ?? '').toString()) == normalizedEmail,
     );
     if (alreadyExists) {
       return const AuthAttemptResult(
@@ -151,8 +203,10 @@ class LocalStorageService {
       'full_name': fullName.trim(),
       'email': normalizedEmail,
       'phone': phone.trim(),
-      'role': role,
+      'role': normalizedRole,
       'password': password,
+      if (cleanedImo != null && cleanedImo.isNotEmpty)
+        'imo_sicil_no': cleanedImo,
     };
     final updatedAccounts = [...accounts, accountData];
     await prefs.setString(_accountsKey, jsonEncode(updatedAccounts));
@@ -161,8 +215,10 @@ class LocalStorageService {
       fullName: fullName.trim(),
       email: normalizedEmail,
       phone: phone.trim(),
-      role: role,
+      role: normalizedRole,
       isLoggedIn: true,
+      imoSicilNo:
+          (cleanedImo != null && cleanedImo.isNotEmpty) ? cleanedImo : null,
     );
     await prefs.setString(_sessionKey, jsonEncode(session.toJson()));
     return AuthAttemptResult(session: session);
@@ -204,8 +260,9 @@ class LocalStorageService {
       fullName: (matchedAccount['full_name'] ?? '').toString(),
       email: normalizedEmail,
       phone: (matchedAccount['phone'] ?? '').toString(),
-      role: (matchedAccount['role'] ?? 'İnşaat Mühendisi').toString(),
+      role: UserRoles.normalize(matchedAccount['role']?.toString()),
       isLoggedIn: true,
+      imoSicilNo: matchedAccount['imo_sicil_no']?.toString(),
     );
     await prefs.setString(_sessionKey, jsonEncode(session.toJson()));
     return AuthAttemptResult(session: session);
@@ -237,7 +294,7 @@ class LocalStorageService {
     await prefs.remove(_sessionKey);
   }
 
-  /// Kayıtlı bina analiz geçmişini okur (Faz 5 ve 6 için hazır altyapı).
+  /// Kayıtlı bina analiz geçmişini okur.
   Future<List<TriageResult>> getInspectionHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final rawHistory = prefs.getString(_historyKey);
@@ -313,8 +370,10 @@ class LocalStorageService {
       'full_name': session.fullName,
       'email': normalizedEmail,
       'phone': session.phone,
-      'role': session.role,
+      'role': session.normalizedRole,
       'password': password,
+      if (session.imoSicilNo != null && session.imoSicilNo!.isNotEmpty)
+        'imo_sicil_no': session.imoSicilNo,
     });
     await prefs.setString(_accountsKey, jsonEncode(filtered));
   }
@@ -341,5 +400,18 @@ class LocalStorageService {
     } else {
       await prefs.setString(_serverUrlKey, cleaned);
     }
+  }
+
+  /// Fotoğraf çekim rehberinin otomatik gösterilip gösterilmeyeceğini okur.
+  Future<bool> shouldShowPhotoGuide() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hidden = prefs.getBool(_photoGuideHiddenKey) ?? false;
+    return !hidden;
+  }
+
+  /// Fotoğraf çekim rehberi "Bir daha gösterme" tercihini kaydeder.
+  Future<void> setHidePhotoGuide(bool hide) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_photoGuideHiddenKey, hide);
   }
 }

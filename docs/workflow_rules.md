@@ -63,3 +63,12 @@ When reaching **Phase 4** (live backend testing on a real Android phone over USB
 - [x] **Phase 9 (`feat/phase-9-ui-polish`):** Custom typography (`Red Hat Text` / `Instrument Sans` / `Red Hat Mono`), custom app icon, splash screen & UI polish — merged to `main`
 - [x] **Phase 10 (`feat/phase-10-backend-auth-db`):** Real Auth & Database (FastAPI + SQLite + password hashing/JWT) — merged to `main`
 - [x] **Phase 11 (`feat/phase-11-cloud-deploy`):** Cloud deployment package (Dockerfile + Hugging Face Spaces config) + in-app Server URL settings — merged to `main` (`v2.0.0`)
+
+### v3.0 Multi-Role & Workflow Architecture (Phases 12–18)
+- [x] **Phase 12 (`feat/phase-12-backend-v3-workflow`):** Backend v3.0 (SQLite migrations, RBAC, 3 demo accounts, multi-photo YOLOv8, 3-choice survey, state machine, HF Space routes) + backward-compatible Flutter models/services — merged to `main`
+- [ ] **Phase 13 (`feat/phase-13-auth-roles-quickfixes`):** Quick UI fixes (`Sarı Kod` stat card, `112 / AFAD`, clean card titles + workflow badges, filter chip spacing, `AFAD / Saha Ekibi` + `İMO Sicil No`), quick demo-login buttons, strict `RoleRouter`
+- [ ] **Phase 14 (`feat/phase-14-citizen-assessment-v3`):** 3-section `Fotoğraf Çekim Rehberi`, dynamic multi-photo upload + compression, optional floor count & manual `UAVT`, 3-choice smart survey cards, updated `ResultScreen`
+- [ ] **Phase 15 (`feat/phase-15-engineer-portal`):** Engineer-only portal (`Mühendis Paneli`, `Dosya İnceleme` with zoom/contrast/bboxes + final decision + mock `E-İmza`, confirmed tab, `Profil`)
+- [ ] **Phase 16 (`feat/phase-16-afad-map-missions`):** AFAD-only portal (`Öncelik Haritası` via `flutter_map`, `Saha Görevleri`, `Görev Detayı` with directions/call/field status, `Profil`)
+- [ ] **Phase 17 (`feat/phase-17-pdf-qr-offline-queue`):** Upgraded Turkish PDF with annotated photos, AI vs Engineer comparison, QR code (`qr_flutter`) + offline draft/queue (`connectivity_plus`)
+- [ ] **Phase 18 (`feat/phase-18-cloud-release-v3`):** Cloud HF Space v3.0 upload, full 3-role phone test, final `app-release.apk`, tag `v3.0.0`

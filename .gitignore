@@ -5,6 +5,7 @@ venv/
 .env
 *.db
 *.sqlite3
+backend/uploads/
 
 # ملفات الداتا ست الضخمة والنماذج المؤقتة
 datasets/
