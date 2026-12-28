@@ -8,7 +8,7 @@ import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/report_badges.dart';
 import '../widgets/server_settings_dialog.dart';
-import 'result_screen.dart';
+import 'engineer_review_screen.dart';
 
 /// İnşaat Mühendisi rolüne özel ana kabuk ekranı.
 /// "Yeni Analiz" sekmesi kesinlikle yer almaz.
@@ -46,6 +46,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
   final _apiService = ApiService();
 
   int _currentIndex = 0;
+  String _pendingFilter = 'ALL';
   List<TriageResult> _reports = [];
   bool _isLoading = true;
   bool _isOnlineSync = false;
@@ -273,14 +274,14 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
                     child: const Row(
                       children: [
                         Icon(
-                          Icons.info_outline_rounded,
+                          Icons.verified_user_outlined,
                           size: 18,
                           color: Color(0xFF1E40AF),
                         ),
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Başvurular önem sırasına (Kırmızı önce) göre listelenir. Onay ve e-imza araçları sonraki aşamada eklenecektir.',
+                            'Dosyaya dokunarak fotoğrafları inceleyin ve nihai triyaj kodunu onaylayın.',
                             style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFF1E3A8A),
@@ -291,7 +292,48 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Row(
+                      children: [
+                        for (final entry in [
+                          ('ALL', 'Tümü (${pendingReports.length})'),
+                          (
+                            'RED',
+                            'Kırmızı (${pendingReports.where((r) => r.isRed).length})'
+                          ),
+                          (
+                            'YELLOW',
+                            'Sarı (${pendingReports.where((r) => r.isYellow).length})'
+                          ),
+                          (
+                            'GREEN',
+                            'Yeşil (${pendingReports.where((r) => r.isGreen).length})'
+                          ),
+                        ]) ...[
+                          ChoiceChip(
+                            label: Text(entry.$2),
+                            selected: _pendingFilter == entry.$1,
+                            showCheckmark: false,
+                            selectedColor: AppColors.primaryText,
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _pendingFilter == entry.$1
+                                  ? Colors.white
+                                  : AppColors.primaryText,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _pendingFilter = entry.$1),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   const Text(
                     'İnceleme Bekleyen Talepler',
                     style: TextStyle(
@@ -318,14 +360,32 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
                           'Vatandaşlardan yeni ön değerlendirme talebi geldiğinde öncelik sırasıyla burada görünecektir.',
                     )
                   else
-                    Column(
-                      children: [
-                        for (int i = 0; i < pendingReports.length; i++) ...[
-                          _buildReportCard(pendingReports[i]),
-                          if (i < pendingReports.length - 1)
-                            const SizedBox(height: 8),
-                        ],
-                      ],
+                    Builder(
+                      builder: (_) {
+                        final visible = _pendingFilter == 'ALL'
+                            ? pendingReports
+                            : pendingReports
+                                .where((r) =>
+                                    r.effectiveTriageCode == _pendingFilter)
+                                .toList();
+                        if (visible.isEmpty) {
+                          return _buildEmptyBox(
+                            icon: Icons.filter_list_off_rounded,
+                            title: 'Bu filtrede bekleyen dosya yok',
+                            subtitle:
+                                'Diğer öncelik seviyelerini seçerek talepleri inceleyebilirsiniz.',
+                          );
+                        }
+                        return Column(
+                          children: [
+                            for (int i = 0; i < visible.length; i++) ...[
+                              _buildReportCard(visible[i]),
+                              if (i < visible.length - 1)
+                                const SizedBox(height: 8),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                 ],
               ),
@@ -519,9 +579,19 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => ResultScreen(
-                  result: item,
-                  isAlreadySaved: true,
+                builder: (_) => EngineerReviewScreen(
+                  report: item,
+                  engineerSession: widget.session,
+                  onReviewed: (updated) {
+                    setState(() {
+                      final next = [
+                        updated,
+                        ..._reports.where((r) => r.id != updated.id),
+                      ];
+                      _reports = _sortByPriority(next);
+                    });
+                    _loadReports();
+                  },
                 ),
               ),
             );
@@ -591,6 +661,28 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
                             status: item.workflowStatus,
                             compact: true,
                           ),
+                          if (item.finalTriageCode != null &&
+                              item.finalTriageCode != item.resolvedAiTriageCode)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(999),
+                                border:
+                                    Border.all(color: const Color(0xFFCBD5E1)),
+                              ),
+                              child: Text(
+                                'AI: ${item.resolvedAiTriageCode}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.secondaryText,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ],
