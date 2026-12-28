@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/triage_result.dart';
 import '../services/local_storage_service.dart';
@@ -348,10 +349,6 @@ Future<void> showEmergencyDialog(BuildContext context) {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Kapat'),
-        ),
-        ElevatedButton.icon(
           onPressed: () async {
             await Clipboard.setData(const ClipboardData(text: '112'));
             if (!dialogContext.mounted) return;
@@ -359,13 +356,42 @@ Future<void> showEmergencyDialog(BuildContext context) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  '112 acil numarası panoya kopyalandı. Arama ekranından arayabilirsiniz.',
+                  '112 acil numarası panoya kopyalandı.',
                 ),
               ),
             );
           },
-          icon: const Icon(Icons.copy_rounded, size: 18),
-          label: const Text('112 Numarasını Kopyala'),
+          child: const Text('Kopyala'),
+        ),
+        ElevatedButton.icon(
+          onPressed: () async {
+            final uri = Uri(scheme: 'tel', path: '112');
+            var launched = false;
+            try {
+              launched = await launchUrl(
+                uri,
+                mode: LaunchMode.externalApplication,
+              );
+            } catch (_) {
+              launched = false;
+            }
+            if (!launched) {
+              await Clipboard.setData(const ClipboardData(text: '112'));
+            }
+            if (!dialogContext.mounted) return;
+            Navigator.of(dialogContext).pop();
+            if (!launched) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Arama ekranı açılamadı. 112 numarası panoya kopyalandı.',
+                  ),
+                ),
+              );
+            }
+          },
+          icon: const Icon(Icons.phone_rounded, size: 18),
+          label: const Text("112'yi Ara"),
         ),
       ],
     ),
