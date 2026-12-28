@@ -23,6 +23,55 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Çoklu fotoğraf yükleme isteğinde tekil görsel + meta bilgi.
+class PhotoUploadItem {
+  const PhotoUploadItem({
+    required this.file,
+    this.photoType = 'Diğer',
+    this.caption,
+  });
+
+  final File file;
+  final String photoType;
+  final String? caption;
+
+  Map<String, dynamic> toMetadataJson() => {
+        'photo_type': photoType,
+        if (caption != null && caption!.trim().isNotEmpty)
+          'caption': caption!.trim(),
+      };
+}
+
+/// Sunucudan dönen hızlı demo hesap bilgisi.
+class DemoAccountInfo {
+  const DemoAccountInfo({
+    required this.fullName,
+    required this.email,
+    required this.phone,
+    required this.role,
+    required this.password,
+    this.imoSicilNo,
+  });
+
+  final String fullName;
+  final String email;
+  final String phone;
+  final String role;
+  final String password;
+  final String? imoSicilNo;
+
+  factory DemoAccountInfo.fromJson(Map<String, dynamic> json) {
+    return DemoAccountInfo(
+      fullName: (json['full_name'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      role: UserRoles.normalize(json['role']?.toString()),
+      password: (json['password'] ?? '').toString(),
+      imoSicilNo: json['imo_sicil_no']?.toString(),
+    );
+  }
+}
+
 /// FastAPI backend (`backend/main.py`) ile iletişimi yöneten servis.
 class ApiService {
   ApiService({
@@ -51,6 +100,20 @@ class ApiService {
       return _trimTrailingSlashes(saved);
     }
     return defaultBaseUrl;
+  }
+
+  /// Göreli fotoğraf yollarını (`/uploads/...`) tam URL'ye çevirir.
+  Future<String?> resolvePhotoUrl(String? photoUrl) async {
+    final value = photoUrl?.trim();
+    if (value == null || value.isEmpty) return null;
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return value;
+    }
+    final base = await resolveBaseUrl();
+    if (value.startsWith('/')) {
+      return '$base$value';
+    }
+    return '$base/$value';
   }
 
   String _trimTrailingSlashes(String value) {
@@ -133,6 +196,34 @@ class ApiService {
     }
   }
 
+  /// Hızlı demo giriş hesaplarını getirir (`GET /auth/demo-accounts`).
+  Future<List<DemoAccountInfo>> fetchDemoAccounts() async {
+    try {
+      final uri = await _uri('/auth/demo-accounts');
+      final response =
+          await _client.get(uri).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) {
+        throw ApiException(
+          _extractErrorDetail(
+            response,
+            'Demo hesapları alınamadı (Kod: ${response.statusCode}).',
+          ),
+          statusCode: response.statusCode,
+        );
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic>) return [];
+      final rawList = decoded['accounts'];
+      if (rawList is! List) return [];
+      return rawList
+          .whereType<Map<String, dynamic>>()
+          .map(DemoAccountInfo.fromJson)
+          .toList();
+    } catch (e) {
+      throw _mapNetworkError(e);
+    }
+  }
+
   /// Yeni kullanıcı kaydı yapar (`POST /auth/register`).
   Future<UserSession> register({
     required String fullName,
@@ -140,9 +231,12 @@ class ApiService {
     required String phone,
     required String role,
     required String password,
+    String? imoSicilNo,
   }) async {
     try {
       final uri = await _uri('/auth/register');
+      final normalizedRole = UserRoles.normalize(role);
+      final cleanedImo = imoSicilNo?.trim();
       final response = await _client
           .post(
             uri,
@@ -151,8 +245,10 @@ class ApiService {
               'full_name': fullName.trim(),
               'email': email.trim().toLowerCase(),
               'phone': phone.trim(),
-              'role': role,
+              'role': normalizedRole,
               'password': password,
+              if (cleanedImo != null && cleanedImo.isNotEmpty)
+                'imo_sicil_no': cleanedImo,
             }),
           )
           .timeout(const Duration(seconds: 12));
@@ -179,9 +275,10 @@ class ApiService {
         fullName: (userMap['full_name'] ?? fullName).toString(),
         email: (userMap['email'] ?? email).toString(),
         phone: (userMap['phone'] ?? phone).toString(),
-        role: (userMap['role'] ?? role).toString(),
+        role: UserRoles.normalize((userMap['role'] ?? normalizedRole).toString()),
         isLoggedIn: true,
         accessToken: token,
+        imoSicilNo: userMap['imo_sicil_no']?.toString() ?? cleanedImo,
       );
     } catch (e) {
       throw _mapNetworkError(e);
@@ -228,16 +325,17 @@ class ApiService {
         fullName: (userMap['full_name'] ?? '').toString(),
         email: (userMap['email'] ?? email).toString(),
         phone: (userMap['phone'] ?? '').toString(),
-        role: (userMap['role'] ?? 'İnşaat Mühendisi').toString(),
+        role: UserRoles.normalize(userMap['role']?.toString()),
         isLoggedIn: true,
         accessToken: token,
+        imoSicilNo: userMap['imo_sicil_no']?.toString(),
       );
     } catch (e) {
       throw _mapNetworkError(e);
     }
   }
 
-  /// Kullanıcının sunucudaki kayıtlı triyaj raporlarını getirir (`GET /reports`).
+  /// Kullanıcının rolüne göre filtrelenmiş triyaj raporlarını getirir (`GET /reports`).
   Future<List<TriageResult>> fetchReports(String accessToken) async {
     try {
       final uri = await _uri('/reports');
@@ -286,17 +384,26 @@ class ApiService {
             },
             body: jsonEncode({
               'id': report.id,
-              'triage_code': report.triageCode,
+              'triage_code': report.effectiveTriageCode,
+              'ai_triage_code': report.resolvedAiTriageCode,
+              if (report.finalTriageCode != null)
+                'final_triage_code': report.finalTriageCode,
+              'workflow_status': WorkflowStatus.normalize(report.workflowStatus),
               'recommendation': report.recommendation,
               'ai_detections':
                   report.aiDetections.map((d) => d.toJson()).toList(),
+              'photos': report.photos.map((p) => p.toJson()).toList(),
               'survey_summary': report.surveySummary.toJson(),
               'created_at': report.createdAt.toIso8601String(),
               'building_label': report.buildingLabel,
+              'floor_count': report.floorCount,
+              'uavt_code': report.uavtCode,
               'latitude': report.latitude,
               'longitude': report.longitude,
               'image_width': report.imageWidth,
               'image_height': report.imageHeight,
+              'citizen_name': report.citizenName,
+              'citizen_phone': report.citizenPhone,
             }),
           )
           .timeout(const Duration(seconds: 12));
@@ -310,6 +417,98 @@ class ApiService {
           statusCode: response.statusCode,
         );
       }
+    } catch (e) {
+      throw _mapNetworkError(e);
+    }
+  }
+
+  /// İnşaat Mühendisi onay kararını gönderir (`PATCH /reports/{id}/engineer-review`).
+  Future<TriageResult> submitEngineerReview({
+    required String reportId,
+    required String finalTriageCode,
+    required String engineerNote,
+    required String accessToken,
+    String? engineerSignatureMock,
+  }) async {
+    try {
+      final uri = await _uri('/reports/$reportId/engineer-review');
+      final response = await _client
+          .patch(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({
+              'final_triage_code': finalTriageCode.trim().toUpperCase(),
+              'engineer_note': engineerNote.trim(),
+              if (engineerSignatureMock != null &&
+                  engineerSignatureMock.trim().isNotEmpty)
+                'engineer_signature_mock': engineerSignatureMock.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode != 200) {
+        throw ApiException(
+          _extractErrorDetail(
+            response,
+            'Mühendis onayı gönderilemedi (Kod: ${response.statusCode}).',
+          ),
+          statusCode: response.statusCode,
+        );
+      }
+
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic> ||
+          decoded['report'] is! Map<String, dynamic>) {
+        throw const ApiException('Sunucudan geçersiz yanıt formatı alındı.');
+      }
+      return TriageResult.fromJson(decoded['report'] as Map<String, dynamic>);
+    } catch (e) {
+      throw _mapNetworkError(e);
+    }
+  }
+
+  /// AFAD saha ekibi görev durumunu günceller (`PATCH /reports/{id}/field-status`).
+  Future<TriageResult> updateFieldStatus({
+    required String reportId,
+    required String workflowStatus,
+    required String accessToken,
+    String? fieldNote,
+  }) async {
+    try {
+      final uri = await _uri('/reports/$reportId/field-status');
+      final response = await _client
+          .patch(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({
+              'workflow_status': workflowStatus.trim().toUpperCase(),
+              if (fieldNote != null) 'field_note': fieldNote.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode != 200) {
+        throw ApiException(
+          _extractErrorDetail(
+            response,
+            'Saha durumu güncellenemedi (Kod: ${response.statusCode}).',
+          ),
+          statusCode: response.statusCode,
+        );
+      }
+
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic> ||
+          decoded['report'] is! Map<String, dynamic>) {
+        throw const ApiException('Sunucudan geçersiz yanıt formatı alındı.');
+      }
+      return TriageResult.fromJson(decoded['report'] as Map<String, dynamic>);
     } catch (e) {
       throw _mapNetworkError(e);
     }
@@ -340,18 +539,24 @@ class ApiService {
     }
   }
 
-  /// Fotoğrafı ve 4 soruluk anket yanıtlarını `/analyze` uç noktasına gönderir.
-  Future<TriageResult> analyzeBuilding({
-    required File imageFile,
-    required bool doorJammed,
-    required bool rebarVisible,
-    required bool xCracks,
-    required bool buildingTilted,
+  /// Çoklu fotoğraf ve 3 seçenekli anket yanıtlarını `/analyze` uç noktasına gönderir.
+  Future<TriageResult> analyzeBuildingMulti({
+    required List<PhotoUploadItem> photos,
+    required SurveyAnswer doorJammed,
+    required SurveyAnswer rebarVisible,
+    required SurveyAnswer xCracks,
+    required SurveyAnswer buildingTilted,
     String? buildingLabel,
+    int? floorCount,
+    String? uavtCode,
     double? latitude,
     double? longitude,
     String? accessToken,
   }) async {
+    if (photos.isEmpty) {
+      throw const ApiException('Analiz için en az bir fotoğraf eklemelisiniz.');
+    }
+
     try {
       final uri = await _uri('/analyze');
       final request = http.MultipartRequest('POST', uri);
@@ -360,16 +565,28 @@ class ApiService {
         request.headers['Authorization'] = 'Bearer $accessToken';
       }
 
-      request.files.add(
-        await http.MultipartFile.fromPath('image', imageFile.path),
-      );
+      for (final item in photos) {
+        request.files.add(
+          await http.MultipartFile.fromPath('images', item.file.path),
+        );
+      }
 
-      request.fields['door_jammed'] = doorJammed.toString();
-      request.fields['rebar_visible'] = rebarVisible.toString();
-      request.fields['x_cracks'] = xCracks.toString();
-      request.fields['building_tilted'] = buildingTilted.toString();
+      request.fields['photo_metadata'] = jsonEncode(
+        photos.map((p) => p.toMetadataJson()).toList(),
+      );
+      request.fields['door_jammed'] = doorJammed.apiValue;
+      request.fields['rebar_visible'] = rebarVisible.apiValue;
+      request.fields['x_cracks'] = xCracks.apiValue;
+      request.fields['building_tilted'] = buildingTilted.apiValue;
+
       if (buildingLabel != null && buildingLabel.trim().isNotEmpty) {
         request.fields['building_label'] = buildingLabel.trim();
+      }
+      if (floorCount != null && floorCount > 0) {
+        request.fields['floor_count'] = floorCount.toString();
+      }
+      if (uavtCode != null && uavtCode.trim().isNotEmpty) {
+        request.fields['uavt_code'] = uavtCode.trim();
       }
       if (latitude != null && longitude != null) {
         request.fields['latitude'] = latitude.toString();
@@ -381,7 +598,10 @@ class ApiService {
 
       if (response.statusCode != 200) {
         throw ApiException(
-          'Sunucu hatası oluştu (Kod: ${response.statusCode}).',
+          _extractErrorDetail(
+            response,
+            'Sunucu hatası oluştu (Kod: ${response.statusCode}).',
+          ),
           statusCode: response.statusCode,
         );
       }
@@ -392,15 +612,58 @@ class ApiService {
         throw const ApiException('Sunucudan geçersiz yanıt formatı alındı.');
       }
 
+      final rawPhotos = jsonData['photos'];
+      List<ReportPhoto>? enrichedPhotos;
+      if (rawPhotos is List) {
+        enrichedPhotos = <ReportPhoto>[];
+        for (var i = 0; i < rawPhotos.length; i++) {
+          final entry = rawPhotos[i];
+          if (entry is Map<String, dynamic>) {
+            final parsed = ReportPhoto.fromJson(entry);
+            enrichedPhotos.add(
+              i < photos.length
+                  ? parsed.copyWith(localPath: photos[i].file.path)
+                  : parsed,
+            );
+          }
+        }
+      }
+
       return TriageResult.fromJson(
         jsonData,
-        imagePath: imageFile.path,
+        imagePath: photos.first.file.path,
         buildingLabel: buildingLabel,
         latitude: latitude,
         longitude: longitude,
+        photosOverride: enrichedPhotos,
       );
     } catch (e) {
       throw _mapNetworkError(e);
     }
+  }
+
+  /// Geriye dönük uyumlu tekil fotoğraf analiz metodu (`POST /analyze`).
+  Future<TriageResult> analyzeBuilding({
+    required File imageFile,
+    required bool doorJammed,
+    required bool rebarVisible,
+    required bool xCracks,
+    required bool buildingTilted,
+    String? buildingLabel,
+    double? latitude,
+    double? longitude,
+    String? accessToken,
+  }) {
+    return analyzeBuildingMulti(
+      photos: [PhotoUploadItem(file: imageFile, photoType: 'Diğer')],
+      doorJammed: doorJammed ? SurveyAnswer.yes : SurveyAnswer.no,
+      rebarVisible: rebarVisible ? SurveyAnswer.yes : SurveyAnswer.no,
+      xCracks: xCracks ? SurveyAnswer.yes : SurveyAnswer.no,
+      buildingTilted: buildingTilted ? SurveyAnswer.yes : SurveyAnswer.no,
+      buildingLabel: buildingLabel,
+      latitude: latitude,
+      longitude: longitude,
+      accessToken: accessToken,
+    );
   }
 }
