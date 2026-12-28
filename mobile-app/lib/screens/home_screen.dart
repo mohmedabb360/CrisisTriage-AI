@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/triage_result.dart';
 import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
+import '../services/offline_queue_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/report_badges.dart';
 import 'assessment_screen.dart';
@@ -44,8 +46,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final _storageService = LocalStorageService();
   final _apiService = ApiService();
+  final _offlineQueue = OfflineQueueService();
+  StreamSubscription<bool>? _connectivitySub;
 
   int _currentIndex = 0;
+  int _pendingSyncCount = 0;
+  bool _isSyncingQueue = false;
   List<TriageResult> _history = [];
   bool _isLoadingHistory = true;
 
@@ -53,6 +59,56 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadHistory();
+    _refreshPendingCount();
+    _connectivitySub = _offlineQueue.onConnectivityChanged.listen((online) {
+      if (online) {
+        _syncOfflineQueue(silentIfEmpty: true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _connectivitySub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshPendingCount() async {
+    final count = await _offlineQueue.getPendingCount();
+    if (!mounted) return;
+    setState(() {
+      _pendingSyncCount = count;
+    });
+  }
+
+  Future<void> _syncOfflineQueue({bool silentIfEmpty = false}) async {
+    final token = widget.session.accessToken;
+    if (_isSyncingQueue || token == null || token.isEmpty) {
+      await _refreshPendingCount();
+      return;
+    }
+    setState(() => _isSyncingQueue = true);
+    final synced = await _offlineQueue.syncPendingReports(token);
+    final remaining = await _offlineQueue.getPendingCount();
+    if (!mounted) return;
+    setState(() {
+      _isSyncingQueue = false;
+      _pendingSyncCount = remaining;
+    });
+    if (synced > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$synced adet bekleyen rapor sunucuya gönderildi.'),
+        ),
+      );
+      await _loadHistory();
+    } else if (!silentIfEmpty && remaining > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sunucuya ulaşılamadı. Raporlar kuyrukta bekliyor.'),
+        ),
+      );
+    }
   }
 
   Future<void> _loadHistory() async {
@@ -108,6 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _handleAnalysisCompleted(TriageResult result) async {
     await _loadHistory();
+    await _refreshPendingCount();
   }
 
   Future<void> _handleDeleteReport(String reportId) async {
@@ -219,6 +276,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildGreetingHeader(),
+                  if (_pendingSyncCount > 0) ...[
+                    const SizedBox(height: 12),
+                    _buildOfflineQueueBanner(),
+                  ],
                   const SizedBox(height: 18),
                   _buildHeroActionCard(),
                   const SizedBox(height: 12),
@@ -425,6 +486,56 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildOfflineQueueBanner() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.cautionAmberBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.cautionAmber.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.cloud_upload_outlined,
+            color: Color(0xFF92400E),
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '$_pendingSyncCount rapor çevrimdışı kuyrukta bekliyor.',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF92400E),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _isSyncingQueue
+                ? null
+                : () => _syncOfflineQueue(silentIfEmpty: false),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF92400E),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 32),
+            ),
+            child: Text(
+              _isSyncingQueue ? 'Gönderiliyor...' : 'Şimdi Eşitle',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

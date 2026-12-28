@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/triage_result.dart';
 import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
+import '../services/offline_queue_service.dart';
 import '../services/pdf_report_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/annotated_photo_viewer.dart';
@@ -49,6 +51,7 @@ class _ResultScreenState extends State<ResultScreen> {
   final _storageService = LocalStorageService();
   final _apiService = ApiService();
   final _pdfService = PdfReportService();
+  final _offlineQueue = OfflineQueueService();
 
   late bool _isSaved = widget.isAlreadySaved;
   bool _isSaving = false;
@@ -108,10 +111,13 @@ class _ResultScreenState extends State<ResultScreen> {
     if (token != null && token.isNotEmpty) {
       try {
         await _apiService.saveReport(widget.result, token);
+        await _offlineQueue.removeFromQueue(widget.result.id);
         syncedRemote = true;
       } catch (_) {
-        // Çevrimdışı durumda yerel kayıt korunur.
+        await _offlineQueue.enqueueReport(widget.result);
       }
+    } else {
+      await _offlineQueue.enqueueReport(widget.result);
     }
 
     if (!mounted) return;
@@ -128,8 +134,54 @@ class _ResultScreenState extends State<ResultScreen> {
         content: Text(
           syncedRemote
               ? 'Rapor kaydedildi ve mühendis onay sırasına (PENDING_REVIEW) gönderildi.'
-              : 'Rapor yerel geçmişe kaydedildi (çevrimdışı).',
+              : 'Çevrimdışı mod: Rapor kuyruğa alındı, internet gelince otomatik gönderilecek.',
         ),
+      ),
+    );
+  }
+
+  void _showQrDialog() {
+    final qrData = _pdfService.buildQrPayload(widget.result);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        ),
+        title: Text(
+          'Rapor QR Kodu (#TRJ-${_shortReportId(widget.result.id)})',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
+              ),
+              child: QrImageView(
+                data: qrData,
+                version: QrVersions.auto,
+                size: 196,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Bu kodu tarayarak bina triyaj özetine ve konum bağlantısına hızlıca ulaşabilirsiniz.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppColors.secondaryText),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Kapat'),
+          ),
+        ],
       ),
     );
   }
@@ -356,6 +408,29 @@ Tavsiye: ${result.recommendation}
                 ),
               ),
               const SizedBox(width: 8),
+              Material(
+                color: AppColors.surface,
+                shape: const CircleBorder(
+                  side: BorderSide(color: Color(0xFFCBD5E1)),
+                ),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _showQrDialog,
+                  child: const Tooltip(
+                    message: 'QR Kodu Göster',
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                        Icons.qr_code_2_rounded,
+                        size: 20,
+                        color: AppColors.primaryText,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Material(
                 color: AppColors.surface,
                 shape: const CircleBorder(
