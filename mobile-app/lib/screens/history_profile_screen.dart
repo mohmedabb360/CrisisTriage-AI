@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/report_badges.dart';
+import '../widgets/report_thumbnail.dart';
 import '../widgets/server_settings_dialog.dart';
 import 'result_screen.dart';
 
@@ -185,6 +184,22 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
                         ],
                       ],
                     ),
+                  const SizedBox(height: 20),
+                  Center(
+                    child: GestureDetector(
+                      onLongPress: () => showServerSettingsDialog(context),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                        child: Text(
+                          'CrisisTriage-AI v3.1',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.secondaryText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -239,29 +254,6 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
                   imoSicilNo: widget.session.imoSicilNo,
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Material(
-            color: AppColors.surface,
-            shape: const CircleBorder(
-              side: BorderSide(color: Color(0xFFCBD5E1)),
-            ),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => showServerSettingsDialog(context),
-              child: const Tooltip(
-                message: 'Sunucu Ayarları',
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    Icons.dns_outlined,
-                    size: 20,
-                    color: AppColors.primaryText,
-                  ),
-                ),
-              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -380,10 +372,6 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
 
   Widget _buildReportCard(TriageResult item) {
     final title = item.displayTitle;
-    final filePath = item.imagePath;
-    final hasFile = filePath != null &&
-        filePath.isNotEmpty &&
-        File(filePath).existsSync();
 
     return Container(
       decoration: _cardDecoration(),
@@ -406,24 +394,7 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 64,
-                    height: 64,
-                    color: const Color(0xFFF1F5F9),
-                    child: hasFile
-                        ? Image.file(
-                            File(filePath),
-                            fit: BoxFit.cover,
-                          )
-                        : const Icon(
-                            Icons.apartment_rounded,
-                            size: 28,
-                            color: AppColors.secondaryText,
-                          ),
-                  ),
-                ),
+                ReportThumbnail(report: item, size: 62, radius: 12),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

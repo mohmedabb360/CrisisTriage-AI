@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -241,6 +240,45 @@ class RoleBadge extends StatelessWidget {
   }
 }
 
+/// Ana ekranlarda geri tuşuna basıldığında çıkış onay penceresi gösterir.
+Future<bool> showExitConfirmDialog(BuildContext context) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      ),
+      title: const Text(
+        'Çıkış',
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primaryText,
+        ),
+      ),
+      content: const Text(
+        'Uygulamadan çıkmak istiyor musunuz?',
+        style: TextStyle(fontSize: 14, color: AppColors.primaryText),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('İptal'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primarySlate,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Çıkış'),
+        ),
+      ],
+    ),
+  );
+  return result == true;
+}
+
 /// 112 / AFAD acil yardım ve deprem güvenliği penceresini gösterir.
 Future<void> showEmergencyDialog(BuildContext context) {
   return showDialog<void>(
@@ -254,12 +292,12 @@ Future<void> showEmergencyDialog(BuildContext context) {
           Icon(
             Icons.emergency_rounded,
             color: AppColors.criticalRed,
-            size: 26,
+            size: 24,
           ),
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              '112 / AFAD Acil Yardım',
+              '112 Acil Yardım',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -269,99 +307,31 @@ Future<void> showEmergencyDialog(BuildContext context) {
           ),
         ],
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.criticalRedBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.criticalRed.withValues(alpha: 0.35),
-              ),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Acil Güvenlik Uyarıları',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.criticalRed,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  '• Hasarlı veya eğilmiş binalara kesinlikle girmeyin.\n'
-                  '• Doğalgaz, elektrik ve su vanalarını güvenli ise kapatın.\n'
-                  '• Asansör kullanmayın, açık ve güvenli alanda bekleyin.\n'
-                  '• Artçı sarsıntılara karşı yapı çevresinden uzak durun.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.45,
-                    color: Color(0xFF450A0A),
-                  ),
-                ),
-              ],
-            ),
+      content: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.criticalRedBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppColors.criticalRed.withValues(alpha: 0.35),
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFCBD5E1)),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.phone_in_talk_rounded, color: AppColors.emergencyRed),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '112 Acil Çağrı Merkezi',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryText,
-                        ),
-                      ),
-                      Text(
-                        'AFAD • İtfaiye • Sağlık • Jandarma',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.secondaryText,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+        ),
+        child: const Text(
+          '• Hasarlı binalara girmeyin.\n'
+          '• Asansör kullanmayın.\n'
+          '• Açık ve güvenli alanda bekleyin.\n'
+          '• Acil durumda hemen 112\'yi arayın.',
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.5,
+            color: Color(0xFF450A0A),
           ),
-        ],
+        ),
       ),
       actions: [
         TextButton(
-          onPressed: () async {
-            await Clipboard.setData(const ClipboardData(text: '112'));
-            if (!dialogContext.mounted) return;
-            Navigator.of(dialogContext).pop();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  '112 acil numarası panoya kopyalandı.',
-                ),
-              ),
-            );
-          },
-          child: const Text('Kopyala'),
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Kapat'),
         ),
         ElevatedButton.icon(
           onPressed: () async {
@@ -375,23 +345,22 @@ Future<void> showEmergencyDialog(BuildContext context) {
             } catch (_) {
               launched = false;
             }
-            if (!launched) {
-              await Clipboard.setData(const ClipboardData(text: '112'));
-            }
             if (!dialogContext.mounted) return;
             Navigator.of(dialogContext).pop();
             if (!launched) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text(
-                    'Arama ekranı açılamadı. 112 numarası panoya kopyalandı.',
-                  ),
+                  content: Text('Arama ekranı açılamadı.'),
                 ),
               );
             }
           },
-          icon: const Icon(Icons.phone_rounded, size: 18),
-          label: const Text("112'yi Ara"),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.emergencyRed,
+            foregroundColor: Colors.white,
+          ),
+          icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
+          label: const Text('112 Acil Ara'),
         ),
       ],
     ),

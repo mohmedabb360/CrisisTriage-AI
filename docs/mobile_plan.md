@@ -69,7 +69,7 @@ Canonical roles (legacy `Arama Kurtarma` maps automatically to `AFAD / Saha Ekib
 | Phase | Branch | Scope | Status |
 | :--- | :--- | :--- | :--- |
 | **Phase 19** | `feat/phase-19-branding-theme-icons` | New brand logo (`app_logo.png`), app icon (`app_icon.png` + `flutter_launcher_icons`), updated palette (`#1E293B`, `#DC2626`, `#64748B`, `#F8FAFC`), unified `AppSpacing` & `AppTypography`, PDF brand logo | **Done** |
-| **Phase 20** | `feat/phase-20-ux-navigation-cleanup` | Smart Back/PopScope (`Result → Ana Sayfa`, tab-0 reset & exit confirm), direct `112 Acil Ara`, folded optional `UAVT`, hidden dev `Sunucu Ayarı`, `Yenile` cleanup, cloud thumbnail loading, concise copy | Pending |
+| **Phase 20** | `feat/phase-20-ux-navigation-cleanup` | Smart Back/PopScope (`Result → Ana Sayfa`, tab-0 reset & exit confirm), direct `112 Acil Ara`, folded optional `UAVT`, hidden dev `Sunucu Ayarı`, `Yenile` cleanup, cloud thumbnail loading, concise copy | **Done** |
 | **Phase 21** | `feat/phase-21-citizen-onboarding-guide` | Comprehensive citizen guide (`Nasıl Çalışır?` with `Atla` & reopen button) + inline photo guidance during capture/upload, preserving flexible photo count & compression | Pending |
 | **Phase 22** | `feat/phase-22-smart-map-center` | Remove hardcoded `Hatay` default (rename demo team to `AFAD Saha Ekibi`), smart map camera (`fitBounds` confirmed pins → GPS → Turkey overview) | Pending |
 | **Phase 23** | `feat/phase-23-hybrid-edge-yolov8` | Export `best.pt` → `best.tflite`, Hybrid Edge-Cloud YOLOv8 (cloud online, on-device TFLite offline with bboxes), Store-and-Forward queue (`Eşitle` shown only when pending), `Acil SMS Gönder` | Pending |

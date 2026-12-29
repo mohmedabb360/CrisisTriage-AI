@@ -305,6 +305,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
             isAlreadySaved: false,
             accessToken: widget.accessToken,
             onReportSaved: () => widget.onAnalysisCompleted(result),
+            onReturnToHome: widget.onBackToHome,
           ),
         ),
       );
@@ -502,41 +503,61 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
               prefixIcon: Icons.location_on_outlined,
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: TextField(
-                  controller: _floorCountController,
-                  keyboardType: TextInputType.number,
-                  decoration: _inputDecoration(
-                    hintText: 'Kat (Örn: 5)',
-                    prefixIcon: Icons.layers_outlined,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _uavtController,
-                  keyboardType: TextInputType.number,
-                  decoration: _inputDecoration(
-                    hintText: 'UAVT Kodu (İsteğe bağlı)',
-                    prefixIcon: Icons.qr_code_2_outlined,
-                  ),
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 6),
-          const Text(
-            'UAVT kodu yalnızca belgeleme amaçlı manuel girilir; resmi kurum entegrasyonu değildir.',
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.secondaryText,
-              height: 1.3,
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(top: 6, bottom: 2),
+              initiallyExpanded: false,
+              title: const Text(
+                'Ek Bina Bilgileri (İsteğe Bağlı)',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.secondaryText,
+                ),
+              ),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _floorCountController,
+                        keyboardType: TextInputType.number,
+                        decoration: _inputDecoration(
+                          hintText: 'Kat (Örn: 5)',
+                          prefixIcon: Icons.layers_outlined,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: _uavtController,
+                        keyboardType: TextInputType.number,
+                        decoration: _inputDecoration(
+                          hintText: 'UAVT Kodu',
+                          prefixIcon: Icons.qr_code_2_outlined,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'UAVT kodu yalnızca belgeleme amaçlı manuel girilir.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.secondaryText,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (_latitude != null && _longitude != null) ...[

@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -11,6 +10,7 @@ import '../services/local_storage_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/report_badges.dart';
+import '../widgets/report_thumbnail.dart';
 import '../widgets/server_settings_dialog.dart';
 import 'afad_mission_detail_screen.dart';
 
@@ -336,49 +336,63 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          _buildPriorityMapTab(),
-          _buildMissionsTab(),
-          _buildProfileTab(),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: Color(0xFFCBD5E1))),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (idx) => setState(() => _currentIndex = idx),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          selectedItemColor: AppColors.primarySlate,
-          unselectedItemColor: AppColors.secondaryText,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.map_outlined),
-              activeIcon: Icon(Icons.map_rounded),
-              label: 'Öncelik Haritası',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.assignment_outlined),
-              activeIcon: Icon(Icons.assignment_rounded),
-              label: 'Saha Görevleri',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Profil',
-            ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (_currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+          return;
+        }
+        final shouldExit = await showExitConfirmDialog(context);
+        if (shouldExit) {
+          await SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            _buildPriorityMapTab(),
+            _buildMissionsTab(),
+            _buildProfileTab(),
           ],
+        ),
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: Color(0xFFCBD5E1))),
+          ),
+          child: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (idx) => setState(() => _currentIndex = idx),
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: AppColors.surface,
+            elevation: 0,
+            selectedItemColor: AppColors.primarySlate,
+            unselectedItemColor: AppColors.secondaryText,
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.map_outlined),
+                activeIcon: Icon(Icons.map_rounded),
+                label: 'Öncelik Haritası',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.assignment_outlined),
+                activeIcon: Icon(Icons.assignment_rounded),
+                label: 'Saha Görevleri',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.person_outline),
+                activeIcon: Icon(Icons.person),
+                label: 'Profil',
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -718,20 +732,30 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _loadMissions,
-                  icon: const Icon(Icons.sync_rounded, size: 18),
-                  label: const Text('Görevleri Eşitle'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => showServerSettingsDialog(context),
-                  icon: const Icon(Icons.dns_outlined, size: 18),
-                  label: const Text('Sunucu Ayarı'),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Yenile'),
                 ),
                 const SizedBox(height: 10),
                 ElevatedButton.icon(
                   onPressed: _confirmLogout,
                   icon: const Icon(Icons.logout_rounded, size: 18),
                   label: const Text('Çıkış Yap'),
+                ),
+                const SizedBox(height: 20),
+                Center(
+                  child: GestureDetector(
+                    onLongPress: () => showServerSettingsDialog(context),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                      child: Text(
+                        'CrisisTriage-AI v3.1',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.secondaryText,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -742,9 +766,6 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
   }
 
   Widget _buildMissionCard(TriageResult item) {
-    final filePath = item.imagePath;
-    final hasFile =
-        filePath != null && filePath.isNotEmpty && File(filePath).existsSync();
     final engineerNote = item.engineerNote?.trim();
     final dist = _formatDistance(item);
 
@@ -760,20 +781,11 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 58,
-                    height: 58,
-                    color: const Color(0xFFF1F5F9),
-                    child: hasFile
-                        ? Image.file(File(filePath), fit: BoxFit.cover)
-                        : const Icon(
-                            Icons.location_city_rounded,
-                            size: 26,
-                            color: AppColors.secondaryText,
-                          ),
-                  ),
+                ReportThumbnail(
+                  report: item,
+                  size: 58,
+                  radius: 12,
+                  fallbackIcon: Icons.location_city_rounded,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
