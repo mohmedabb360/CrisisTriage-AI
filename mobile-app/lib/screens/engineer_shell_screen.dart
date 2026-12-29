@@ -5,6 +5,7 @@ import '../models/triage_result.dart';
 import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/notifications_sheet.dart';
 import '../widgets/report_badges.dart';
 import '../widgets/report_thumbnail.dart';
 import '../widgets/server_settings_dialog.dart';
@@ -240,14 +241,28 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Mühendis Paneli',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 6),
-                  RoleBadge(
-                    role: widget.session.role,
-                    imoSicilNo: widget.session.imoSicilNo,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Mühendis Paneli',
+                              style: Theme.of(context).textTheme.headlineMedium,
+                            ),
+                            const SizedBox(height: 6),
+                            RoleBadge(
+                              role: widget.session.role,
+                              imoSicilNo: widget.session.imoSicilNo,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const NotificationBellButton(),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   Row(
