@@ -31,7 +31,8 @@ class AfadShellScreen extends StatefulWidget {
 }
 
 class _AfadShellScreenState extends State<AfadShellScreen> {
-  static const LatLng _defaultCenter = LatLng(36.2021, 36.1605); // Hatay / Antakya
+  static const LatLng _turkeyCenter = LatLng(39.0, 35.2);
+  static const double _turkeyZoom = 5.6;
   static const List<String> _turkishMonths = [
     'Oca',
     'Şub',
@@ -56,6 +57,8 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
   List<TriageResult> _missions = [];
   bool _isLoading = true;
   bool _isOnlineSync = false;
+  bool _mapReady = false;
+  bool _hasAutoCenteredOnData = false;
   double? _teamLat;
   double? _teamLng;
 
@@ -66,6 +69,34 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
     _fetchTeamLocationSilently();
   }
 
+  void _centerMapSmart({bool force = false}) {
+    if (!_mapReady) return;
+    final pinnedMissions = _missions.where((m) => m.hasLocation).toList();
+    if (pinnedMissions.length >= 2) {
+      final bounds = LatLngBounds.fromPoints(
+        pinnedMissions.map((m) => LatLng(m.latitude!, m.longitude!)).toList(),
+      );
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.all(56),
+          maxZoom: 15.0,
+        ),
+      );
+      _hasAutoCenteredOnData = true;
+    } else if (pinnedMissions.length == 1) {
+      _mapController.move(
+        LatLng(pinnedMissions.first.latitude!, pinnedMissions.first.longitude!),
+        14.0,
+      );
+      _hasAutoCenteredOnData = true;
+    } else if (_teamLat != null && _teamLng != null) {
+      _mapController.move(LatLng(_teamLat!, _teamLng!), 12.5);
+    } else if (force) {
+      _mapController.move(_turkeyCenter, _turkeyZoom);
+    }
+  }
+
   Future<void> _fetchTeamLocationSilently() async {
     final res = await _locationService.getCurrentLocation();
     if (!mounted || !res.isSuccess) return;
@@ -74,6 +105,9 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
       _teamLng = res.longitude;
       _missions = _filterAndSortForAfad(_missions);
     });
+    if (!_hasAutoCenteredOnData) {
+      _centerMapSmart();
+    }
   }
 
   int _severityRank(TriageResult item) {
@@ -153,9 +187,13 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
         _missions = filtered;
         _isOnlineSync = true;
       });
+      _centerMapSmart();
     } catch (_) {
       if (!mounted) return;
       setState(() => _isOnlineSync = false);
+      if (!_hasAutoCenteredOnData) {
+        _centerMapSmart();
+      }
     }
   }
 
@@ -411,7 +449,7 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
           )
         : (_teamLat != null && _teamLng != null
             ? LatLng(_teamLat!, _teamLng!)
-            : _defaultCenter);
+            : _turkeyCenter);
 
     return SafeArea(
       child: Stack(
@@ -420,7 +458,11 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
             mapController: _mapController,
             options: MapOptions(
               initialCenter: initialCenter,
-              initialZoom: pinnedMissions.isNotEmpty ? 12.5 : 11.2,
+              initialZoom: pinnedMissions.isNotEmpty ? 13.0 : _turkeyZoom,
+              onMapReady: () {
+                _mapReady = true;
+                _centerMapSmart(force: true);
+              },
             ),
             children: [
               TileLayer(
@@ -512,7 +554,10 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         tooltip: 'Yenile',
-                        onPressed: _loadMissions,
+                        onPressed: () async {
+                          await _loadMissions();
+                          _centerMapSmart(force: true);
+                        },
                         icon: const Icon(Icons.refresh_rounded, size: 20),
                       ),
                     ],

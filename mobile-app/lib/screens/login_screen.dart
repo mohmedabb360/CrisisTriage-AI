@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
     (
       role: UserRoles.afad,
-      fullName: 'Hatay AFAD Ekibi',
+      fullName: 'AFAD Saha Ekibi',
       email: 'afad@crisistriage.tr',
       phone: '0532 300 30 03',
       password: 'Demo1234!',
