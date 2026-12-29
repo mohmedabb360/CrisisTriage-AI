@@ -131,6 +131,7 @@ class LocalStorageService {
   static const String _historyKey = 'inspection_history';
   static const String _serverUrlKey = 'server_base_url';
   static const String _photoGuideHiddenKey = 'hide_photo_guide';
+  static const String _citizenOnboardingKey = 'hide_citizen_onboarding';
 
   String _normalizeEmail(String email) => email.trim().toLowerCase();
 
@@ -413,5 +414,18 @@ class LocalStorageService {
   Future<void> setHidePhotoGuide(bool hide) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_photoGuideHiddenKey, hide);
+  }
+
+  /// Vatandaş "Nasıl Çalışır?" rehberinin otomatik gösterilip gösterilmeyeceğini okur.
+  Future<bool> shouldShowCitizenOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hidden = prefs.getBool(_citizenOnboardingKey) ?? false;
+    return !hidden;
+  }
+
+  /// Vatandaş "Nasıl Çalışır?" rehberi tercihini kaydeder.
+  Future<void> setHideCitizenOnboarding(bool hide) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_citizenOnboardingKey, hide);
   }
 }
