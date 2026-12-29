@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/triage_result.dart';
 import '../services/api_service.dart';
@@ -251,6 +252,42 @@ Tavsiye: ${result.recommendation}
     }
   }
 
+  Future<void> _sendEmergencySms() async {
+    final result = widget.result;
+    final gps = result.hasLocation
+        ? '${result.latitude!.toStringAsFixed(5)},${result.longitude!.toStringAsFixed(5)}'
+        : 'GPS_YOK';
+    final flags = <String>[
+      if (result.surveySummary.resolvedRebarVisible == SurveyAnswer.yes)
+        'DEMIR',
+      if (result.surveySummary.resolvedBuildingTilted == SurveyAnswer.yes)
+        'EGILME',
+      if (result.surveySummary.resolvedXCracks == SurveyAnswer.yes) 'X_CATLAK',
+      if (result.surveySummary.resolvedDoorJammed == SurveyAnswer.yes)
+        'KAPI_SIKISMA',
+    ];
+    final damageSummary = flags.isEmpty ? 'ON_BILDIRIM' : flags.join(',');
+    final smsBody =
+        'CRISIS-AI|${result.effectiveTriageCode}|${result.displayTitle}|$gps|$damageSummary';
+    final uri = Uri(
+      scheme: 'sms',
+      queryParameters: {'body': smsBody},
+    );
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('SMS uygulaması açılamadı.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('SMS uygulaması açılamadı.')),
+      );
+    }
+  }
+
   Future<void> _exportAndSharePdf() async {
     if (_isExportingPdf) return;
 
@@ -423,6 +460,29 @@ Tavsiye: ${result.recommendation}
                 ),
               ),
               const SizedBox(width: 8),
+              Material(
+                color: AppColors.surface,
+                shape: const CircleBorder(
+                  side: BorderSide(color: Color(0xFFCBD5E1)),
+                ),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _sendEmergencySms,
+                  child: const Tooltip(
+                    message: 'Acil SMS Gönder (2G)',
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Icon(
+                        Icons.sms_outlined,
+                        size: 19,
+                        color: AppColors.primarySlate,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               Material(
                 color: AppColors.surface,
                 shape: const CircleBorder(
@@ -615,23 +675,52 @@ Tavsiye: ${result.recommendation}
             ),
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 42,
-            child: ElevatedButton.icon(
-              onPressed: () => showEmergencyDialog(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.criticalRed,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 42,
+                  child: ElevatedButton.icon(
+                    onPressed: () => showEmergencyDialog(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.criticalRed,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.phone_in_talk_rounded, size: 17),
+                    label: const Text(
+                      '112 Acil Ara',
+                      style:
+                          TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ),
               ),
-              icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
-              label: const Text(
-                '112 / AFAD Acil Yardım',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 42,
+                  child: OutlinedButton.icon(
+                    onPressed: _sendEmergencySms,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.criticalRed,
+                      side: const BorderSide(color: AppColors.criticalRed),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.sms_outlined, size: 17),
+                    label: const Text(
+                      'Acil SMS',
+                      style:
+                          TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
 import '../services/api_service.dart';
+import '../services/edge_yolo_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/location_service.dart';
+import '../services/offline_queue_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/photo_guide_sheet.dart';
 import 'result_screen.dart';
@@ -54,6 +56,8 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
 
   final _picker = ImagePicker();
   final _apiService = ApiService();
+  final _edgeYoloService = EdgeYoloService.instance;
+  final _offlineQueue = OfflineQueueService();
   final _storageService = LocalStorageService();
   final _locationService = LocationService();
 
@@ -267,28 +271,78 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
       final label = _buildingLabelController.text.trim();
       final floorCount = int.tryParse(_floorCountController.text.trim());
       final uavt = _uavtController.text.trim();
+      final uploadItems = _photos
+          .map(
+            (p) => PhotoUploadItem(
+              file: p.file,
+              photoType: p.photoType,
+              caption: p.caption.trim().isEmpty ? null : p.caption.trim(),
+            ),
+          )
+          .toList();
 
-      var result = await _apiService.analyzeBuildingMulti(
-        photos: _photos
-            .map(
-              (p) => PhotoUploadItem(
-                file: p.file,
-                photoType: p.photoType,
-                caption: p.caption.trim().isEmpty ? null : p.caption.trim(),
-              ),
-            )
-            .toList(),
-        doorJammed: _doorJammed,
-        rebarVisible: _rebarVisible,
-        xCracks: _xCracks,
-        buildingTilted: _buildingTilted,
-        buildingLabel: label.isEmpty ? null : label,
-        floorCount: (floorCount != null && floorCount > 0) ? floorCount : null,
-        uavtCode: uavt.isEmpty ? null : uavt,
-        latitude: _latitude,
-        longitude: _longitude,
-        accessToken: widget.accessToken,
-      );
+      TriageResult? result;
+      String? offlineNotice;
+      final online = await _offlineQueue.isOnline();
+
+      if (online) {
+        try {
+          result = await _apiService.analyzeBuildingMulti(
+            photos: uploadItems,
+            doorJammed: _doorJammed,
+            rebarVisible: _rebarVisible,
+            xCracks: _xCracks,
+            buildingTilted: _buildingTilted,
+            buildingLabel: label.isEmpty ? null : label,
+            floorCount:
+                (floorCount != null && floorCount > 0) ? floorCount : null,
+            uavtCode: uavt.isEmpty ? null : uavt,
+            latitude: _latitude,
+            longitude: _longitude,
+            accessToken: widget.accessToken,
+          );
+        } on ApiException catch (e) {
+          if (e.statusCode != null) {
+            rethrow;
+          }
+          // Ağ/sunucu hatası: cihaz içi YOLOv8'e düş.
+          result = await _edgeYoloService.analyzeOffline(
+            photos: uploadItems,
+            doorJammed: _doorJammed,
+            rebarVisible: _rebarVisible,
+            xCracks: _xCracks,
+            buildingTilted: _buildingTilted,
+            buildingLabel: label.isEmpty ? null : label,
+            floorCount:
+                (floorCount != null && floorCount > 0) ? floorCount : null,
+            uavtCode: uavt.isEmpty ? null : uavt,
+            latitude: _latitude,
+            longitude: _longitude,
+            citizenName: widget.citizenName,
+            citizenPhone: widget.citizenPhone,
+          );
+          offlineNotice =
+              'Sunucuya ulaşılamadı — cihaz içi YOLOv8 ile çevrimdışı analiz tamamlandı.';
+        }
+      } else {
+        result = await _edgeYoloService.analyzeOffline(
+          photos: uploadItems,
+          doorJammed: _doorJammed,
+          rebarVisible: _rebarVisible,
+          xCracks: _xCracks,
+          buildingTilted: _buildingTilted,
+          buildingLabel: label.isEmpty ? null : label,
+          floorCount:
+              (floorCount != null && floorCount > 0) ? floorCount : null,
+          uavtCode: uavt.isEmpty ? null : uavt,
+          latitude: _latitude,
+          longitude: _longitude,
+          citizenName: widget.citizenName,
+          citizenPhone: widget.citizenPhone,
+        );
+        offlineNotice =
+            'Çevrimdışı mod: Cihaz içi YOLOv8 analizi tamamlandı. İnternet gelince otomatik gönderilecek.';
+      }
 
       if (widget.citizenName != null || widget.citizenPhone != null) {
         result = result.copyWith(
@@ -297,14 +351,25 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
         );
       }
 
+      if (offlineNotice != null) {
+        await _storageService.saveInspectionResult(result);
+        await _offlineQueue.enqueueReport(result);
+        widget.onAnalysisCompleted(result);
+      }
+
       if (!mounted) return;
+      if (offlineNotice != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(offlineNotice)),
+        );
+      }
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => ResultScreen(
-            result: result,
+            result: result!,
             isAlreadySaved: false,
             accessToken: widget.accessToken,
-            onReportSaved: () => widget.onAnalysisCompleted(result),
+            onReportSaved: () => widget.onAnalysisCompleted(result!),
             onReturnToHome: widget.onBackToHome,
           ),
         ),
