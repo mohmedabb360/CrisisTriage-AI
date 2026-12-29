@@ -666,4 +666,181 @@ class ApiService {
       accessToken: accessToken,
     );
   }
+
+  /// Kullanıcının bildirim listesini getirir (`GET /notifications`).
+  Future<List<AppNotification>> fetchNotifications(String accessToken) async {
+    try {
+      final uri = await _uri('/notifications');
+      final response = await _client
+          .get(
+            uri,
+            headers: {'Authorization': 'Bearer $accessToken'},
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (response.statusCode != 200) {
+        throw ApiException(
+          _extractErrorDetail(
+            response,
+            'Bildirimler alınamadı (Kod: ${response.statusCode}).',
+          ),
+          statusCode: response.statusCode,
+        );
+      }
+
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic> ||
+          decoded['notifications'] is! List) {
+        return const [];
+      }
+
+      final items = <AppNotification>[];
+      for (final raw in decoded['notifications'] as List) {
+        if (raw is Map<String, dynamic>) {
+          items.add(AppNotification.fromJson(raw));
+        }
+      }
+      return items;
+    } catch (e) {
+      throw _mapNetworkError(e);
+    }
+  }
+
+  /// Tek bir bildirimi okundu olarak işaretler (`PATCH /notifications/{id}/read`).
+  Future<void> markNotificationRead(int id, String accessToken) async {
+    try {
+      final uri = await _uri('/notifications/$id/read');
+      final response = await _client
+          .patch(
+            uri,
+            headers: {'Authorization': 'Bearer $accessToken'},
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode != 200) {
+        throw ApiException(
+          _extractErrorDetail(
+            response,
+            'Bildirim güncellenemedi (Kod: ${response.statusCode}).',
+          ),
+          statusCode: response.statusCode,
+        );
+      }
+    } catch (e) {
+      throw _mapNetworkError(e);
+    }
+  }
+
+  /// Tüm bildirimleri okundu olarak işaretler (`POST /notifications/read-all`).
+  Future<void> markAllNotificationsRead(String accessToken) async {
+    try {
+      final uri = await _uri('/notifications/read-all');
+      final response = await _client
+          .post(
+            uri,
+            headers: {'Authorization': 'Bearer $accessToken'},
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode != 200) {
+        throw ApiException(
+          _extractErrorDetail(
+            response,
+            'Bildirimler güncellenemedi (Kod: ${response.statusCode}).',
+          ),
+          statusCode: response.statusCode,
+        );
+      }
+    } catch (e) {
+      throw _mapNetworkError(e);
+    }
+  }
+
+  /// Firebase Cloud Messaging cihaz belirtecini kaydeder (`POST /notifications/fcm-token`).
+  Future<void> registerFcmToken(
+    String fcmToken,
+    String accessToken, {
+    String platform = 'android',
+  }) async {
+    try {
+      final uri = await _uri('/notifications/fcm-token');
+      final response = await _client
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $accessToken',
+            },
+            body: jsonEncode({
+              'token': fcmToken,
+              'platform': platform,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode != 200) {
+        throw ApiException(
+          _extractErrorDetail(
+            response,
+            'Bildirim belirteci kaydedilemedi (Kod: ${response.statusCode}).',
+          ),
+          statusCode: response.statusCode,
+        );
+      }
+    } catch (e) {
+      throw _mapNetworkError(e);
+    }
+  }
+}
+
+/// Sunucudan gelen kullanıcı bildirimi modeli.
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.severity,
+    this.reportId,
+    required this.isRead,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String title;
+  final String body;
+  final String severity;
+  final String? reportId;
+  final bool isRead;
+  final DateTime createdAt;
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    final rawRead = json['is_read'];
+    final parsedRead =
+        rawRead is bool ? rawRead : (rawRead == 1 || rawRead == '1');
+    final rawDate = json['created_at']?.toString();
+
+    return AppNotification(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      title: json['title']?.toString() ?? 'Bildirim',
+      body: json['body']?.toString() ?? '',
+      severity: (json['severity']?.toString() ?? 'INFO').toUpperCase(),
+      reportId: json['report_id']?.toString(),
+      isRead: parsedRead,
+      createdAt:
+          (rawDate != null ? DateTime.tryParse(rawDate)?.toLocal() : null) ??
+              DateTime.now(),
+    );
+  }
+
+  AppNotification copyWith({bool? isRead}) {
+    return AppNotification(
+      id: id,
+      title: title,
+      body: body,
+      severity: severity,
+      reportId: reportId,
+      isRead: isRead ?? this.isRead,
+      createdAt: createdAt,
+    );
+  }
 }

@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/location_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/notifications_sheet.dart';
 import '../widgets/report_badges.dart';
 import '../widgets/report_thumbnail.dart';
 import '../widgets/server_settings_dialog.dart';
@@ -551,6 +552,8 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
                           ),
                         ),
                       ),
+                      const NotificationBellButton(compact: true),
+                      const SizedBox(width: 4),
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         tooltip: 'Yenile',

@@ -9,6 +9,7 @@ import '../services/local_storage_service.dart';
 import '../services/offline_queue_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/citizen_onboarding_sheet.dart';
+import '../widgets/notifications_sheet.dart';
 import '../widgets/report_badges.dart';
 import '../widgets/report_thumbnail.dart';
 import 'assessment_screen.dart';
@@ -400,53 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(width: 12),
-        Material(
-          color: AppColors.surface,
-          shape: const CircleBorder(
-            side: BorderSide(color: Color(0xFFCBD5E1)),
-          ),
-          elevation: 0,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Yeni bildiriminiz bulunmuyor.'),
-                ),
-              );
-            },
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Icon(
-                    Icons.notifications_outlined,
-                    size: 22,
-                    color: AppColors.primaryText,
-                  ),
-                  Positioned(
-                    top: 11,
-                    right: 12,
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: AppColors.emergencyRed,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.surface,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        const NotificationBellButton(),
       ],
     );
   }
