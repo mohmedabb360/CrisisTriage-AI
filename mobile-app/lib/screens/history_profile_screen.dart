@@ -144,7 +144,7 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
 
     return SafeArea(
       child: RefreshIndicator(
-        color: AppColors.emergencyRed,
+        color: AppColors.primarySlate,
         onRefresh: widget.onRefresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -346,7 +346,7 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
                   ? Icons.filter_list_off_outlined
                   : Icons.history_outlined,
               size: 26,
-              color: const Color(0xFF283044),
+              color: AppColors.secondaryText,
             ),
           ),
           const SizedBox(height: 12),
@@ -447,7 +447,7 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF283044),
+                          color: AppColors.secondaryText,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -498,7 +498,7 @@ class _HistoryProfileScreenState extends State<HistoryProfileScreen> {
                 const Icon(
                   Icons.chevron_right,
                   size: 22,
-                  color: Color(0xFF283044),
+                  color: AppColors.secondaryText,
                 ),
               ],
             ),

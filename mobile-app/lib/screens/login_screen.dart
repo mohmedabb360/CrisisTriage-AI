@@ -271,34 +271,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildBrandHeader() {
-    return const Column(
-      children: [
-        CrisisLogo(size: 64),
-        SizedBox(height: 12),
-        Text(
-          'CrisisTriage-AI',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w700,
-            color: AppColors.primaryText,
-            letterSpacing: -0.25,
-          ),
-        ),
-        SizedBox(height: 4),
-        SizedBox(
-          width: 280,
-          child: Text(
-            'Yapay Zekâ Destekli Hızlı Yapısal Hasar Tespiti',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFF283044),
-              height: 1.4,
-            ),
-          ),
-        ),
-      ],
+    return const CrisisLogo(
+      fullBrand: true,
+      showContainer: true,
+      size: 215,
     );
   }
 
@@ -383,7 +359,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                     size: 20,
-                    color: const Color(0xFF283044),
+                    color: AppColors.secondaryText,
                   ),
                 ),
               ),
@@ -403,7 +379,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: TextButton(
                 onPressed: _showForgotPasswordMessage,
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.emergencyRed,
+                  foregroundColor: AppColors.primarySlate,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 4,
                     vertical: 6,
@@ -456,7 +432,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: ElevatedButton(
                 onPressed: _isSubmitting ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.emergencyRed,
+                  backgroundColor: AppColors.primarySlate,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -502,7 +478,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Icon(
                 Icons.bolt_rounded,
                 size: 18,
-                color: AppColors.emergencyRed,
+                color: AppColors.primarySlate,
               ),
               SizedBox(width: 6),
               Text(
@@ -549,13 +525,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: 14,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.emergencyRed,
+                          color: AppColors.primarySlate,
                         ),
                       )
                     : Icon(
                         demo.icon,
                         size: 16,
-                        color: AppColors.emergencyRed,
+                        color: AppColors.primarySlate,
                       ),
                 label: Text(
                   demo.role,
@@ -584,13 +560,13 @@ class _LoginScreenState extends State<LoginScreen> {
               'Hesabınız yok mu?',
               style: TextStyle(
                 fontSize: 14,
-                color: Color(0xFF283044),
+                color: AppColors.secondaryText,
               ),
             ),
             TextButton(
               onPressed: _openSignup,
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.emergencyRed,
+                foregroundColor: AppColors.primarySlate,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
               ),
               child: const Text(
@@ -645,7 +621,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.emergencyRed, width: 1.8),
+        borderSide: const BorderSide(color: AppColors.primarySlate, width: 1.8),
       ),
     );
   }

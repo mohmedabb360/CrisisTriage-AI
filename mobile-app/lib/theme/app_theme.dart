@@ -1,24 +1,98 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Uygulama genelinde kullanılan renk paleti.
+/// Uygulama genelinde kullanılan kurumsal renk paleti (v3.1).
 class AppColors {
   AppColors._();
 
+  /// Koyu Arduvaz — ana marka ve navigasyon rengi.
+  static const Color primarySlate = Color(0xFF1E293B);
+
+  /// Zemin Beyazı — uygulama arka planı.
   static const Color background = Color(0xFFF8FAFC);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color primaryText = Color(0xFF0F172A);
-  static const Color secondaryText = Color(0xFF475569);
-  static const Color border = Color(0xFFE2E8F0);
 
-  static const Color emergencyRed = Color(0xFFB91C1C);
+  /// Birincil koyu metin rengi (yüksek kontrast).
+  static const Color primaryText = Color(0xFF1E293B);
+
+  /// Çelik Gri — ikincil metin, etiket ve detaylar.
+  static const Color secondaryText = Color(0xFF64748B);
+  static const Color border = Color(0xFFE2E8F0);
+  static const Color cardBorder = Color(0xFFCBD5E1);
+
+  /// Acil Durum Kırmızısı — acil çağrı, kritik uyarı ve tehlike aksiyonları.
+  static const Color emergencyRed = Color(0xFFDC2626);
   static const Color criticalRed = Color(0xFFDC2626);
+
+  /// Yalnızca triyaj durumları için anlamsal renkler.
   static const Color cautionAmber = Color(0xFFD97706);
   static const Color safeGreen = Color(0xFF16A34A);
 
   static const Color criticalRedBg = Color(0xFFFEE2E2);
   static const Color cautionAmberBg = Color(0xFFFEF3C7);
   static const Color safeGreenBg = Color(0xFFDCFCE7);
+}
+
+/// Uygulama genelinde tutarlı boşluk (spacing) ölçeği.
+class AppSpacing {
+  AppSpacing._();
+
+  static const double xs = 4.0;
+  static const double sm = 8.0;
+  static const double md = 12.0;
+  static const double lg = 16.0;
+  static const double xl = 20.0;
+  static const double xxl = 24.0;
+}
+
+/// Ekran, bölüm, kart ve rozetler için birleşik tipografi ölçeği.
+class AppTypography {
+  AppTypography._();
+
+  static TextStyle screenTitle({Color color = AppColors.primaryText}) =>
+      GoogleFonts.redHatText(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        color: color,
+        letterSpacing: -0.2,
+      );
+
+  static TextStyle sectionTitle({Color color = AppColors.primaryText}) =>
+      GoogleFonts.redHatText(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: color,
+      );
+
+  static TextStyle cardTitle({Color color = AppColors.primaryText}) =>
+      GoogleFonts.redHatText(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: color,
+      );
+
+  static TextStyle body({Color color = AppColors.primaryText}) =>
+      GoogleFonts.instrumentSans(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        color: color,
+        height: 1.4,
+      );
+
+  static TextStyle caption({Color color = AppColors.secondaryText}) =>
+      GoogleFonts.instrumentSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: color,
+        height: 1.35,
+      );
+
+  static TextStyle badge({Color color = AppColors.primaryText}) =>
+      GoogleFonts.instrumentSans(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: color,
+      );
 }
 
 class _TriageStyle {
@@ -129,7 +203,7 @@ class AppTheme {
           color: AppColors.primaryText,
         ),
         bodyLarge: TextStyle(
-          fontSize: 16,
+          fontSize: 15,
           color: AppColors.primaryText,
           height: 1.4,
         ),
@@ -139,7 +213,7 @@ class AppTheme {
           height: 1.4,
         ),
         labelLarge: TextStyle(
-          fontSize: 15,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
           color: AppColors.primaryText,
         ),
@@ -153,12 +227,15 @@ class AppTheme {
       titleLarge: GoogleFonts.redHatText(textStyle: baseTextTheme.titleLarge),
       titleMedium: GoogleFonts.redHatText(textStyle: baseTextTheme.titleMedium),
     );
+
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.emergencyRed,
+      seedColor: AppColors.primarySlate,
       brightness: Brightness.light,
     ).copyWith(
-      primary: AppColors.emergencyRed,
+      primary: AppColors.primarySlate,
       onPrimary: Colors.white,
+      secondary: AppColors.emergencyRed,
+      onSecondary: Colors.white,
       surface: AppColors.surface,
       onSurface: AppColors.primaryText,
       error: AppColors.criticalRed,
@@ -175,16 +252,25 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.emergencyRed,
+        backgroundColor: AppColors.primarySlate,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
         titleTextStyle: GoogleFonts.redHatText(
-          fontSize: 20,
+          fontSize: 19,
           fontWeight: FontWeight.w700,
           color: Colors.white,
-          letterSpacing: 0.2,
+          letterSpacing: 0.1,
         ),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: AppColors.surface,
+        selectedItemColor: AppColors.primarySlate,
+        unselectedItemColor: AppColors.secondaryText,
+        elevation: 0,
+        type: BottomNavigationBarType.fixed,
+        selectedLabelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        unselectedLabelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
       cardTheme: CardThemeData(
         color: AppColors.surface,
@@ -192,32 +278,34 @@ class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(cardRadius),
-          side: const BorderSide(color: AppColors.border),
+          side: const BorderSide(color: AppColors.cardBorder),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.emergencyRed,
+          backgroundColor: AppColors.primarySlate,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.emergencyRed.withValues(alpha: 0.45),
+          disabledBackgroundColor: AppColors.primarySlate.withValues(alpha: 0.45),
           disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          shape: roundedShape,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           textStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryText,
-          side: const BorderSide(color: AppColors.border, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          foregroundColor: AppColors.primarySlate,
+          side: const BorderSide(color: AppColors.cardBorder, width: 1.3),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
           shape: roundedShape,
           textStyle: const TextStyle(
-            fontSize: 15,
+            fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -226,25 +314,25 @@ class AppTheme {
         filled: true,
         fillColor: AppColors.surface,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
+          horizontal: 14,
+          vertical: 13,
         ),
         labelStyle: const TextStyle(color: AppColors.secondaryText),
         hintStyle: TextStyle(
-          color: AppColors.secondaryText.withValues(alpha: 0.7),
+          color: AppColors.secondaryText.withValues(alpha: 0.78),
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(color: AppColors.cardBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: const BorderSide(color: AppColors.cardBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(
-            color: AppColors.emergencyRed,
+            color: AppColors.primarySlate,
             width: 1.8,
           ),
         ),

@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -196,6 +196,14 @@ class PdfReportService {
     final shortId = _shortReportId(result.id);
     final qrPayload = buildQrPayload(result);
 
+    pw.MemoryImage? brandIconImage;
+    try {
+      final iconBytes = await rootBundle.load('assets/icon/app_icon.png');
+      brandIconImage = pw.MemoryImage(iconBytes.buffer.asUint8List());
+    } catch (_) {
+      brandIconImage = null;
+    }
+
     final reportPhotos = _resolveReportPhotos(result);
     final renderedPhotos = <pw.Widget>[];
 
@@ -328,6 +336,19 @@ class PdfReportService {
             child: pw.Row(
               crossAxisAlignment: pw.CrossAxisAlignment.center,
               children: [
+                if (brandIconImage != null) ...[
+                  pw.ClipRRect(
+                    horizontalRadius: 8,
+                    verticalRadius: 8,
+                    child: pw.Image(
+                      brandIconImage,
+                      width: 44,
+                      height: 44,
+                      fit: pw.BoxFit.cover,
+                    ),
+                  ),
+                  pw.SizedBox(width: 10),
+                ],
                 pw.Expanded(
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -498,7 +519,7 @@ class PdfReportService {
               style: pw.TextStyle(
                 fontSize: 12.5,
                 fontWeight: pw.FontWeight.bold,
-                color: PdfColor.fromHex('#0F172A'),
+                color: PdfColor.fromHex('#1E293B'),
               ),
             ),
             pw.SizedBox(height: 6),
@@ -514,7 +535,7 @@ class PdfReportService {
             style: pw.TextStyle(
               fontSize: 12.5,
               fontWeight: pw.FontWeight.bold,
-              color: PdfColor.fromHex('#0F172A'),
+              color: PdfColor.fromHex('#1E293B'),
             ),
           ),
           pw.SizedBox(height: 5),
@@ -523,7 +544,7 @@ class PdfReportService {
               text('Fotoğraflarda belirgin yapısal çatlak tespit edilmedi.'),
               style: pw.TextStyle(
                 fontSize: 10.5,
-                color: PdfColor.fromHex('#475569'),
+                color: PdfColor.fromHex('#64748B'),
               ),
             )
           else
@@ -544,7 +565,7 @@ class PdfReportService {
                 color: PdfColors.white,
               ),
               headerDecoration: pw.BoxDecoration(
-                color: PdfColor.fromHex('#0F172A'),
+                color: PdfColor.fromHex('#1E293B'),
               ),
               cellStyle: const pw.TextStyle(fontSize: 10),
               cellPadding: const pw.EdgeInsets.symmetric(
@@ -559,7 +580,7 @@ class PdfReportService {
             style: pw.TextStyle(
               fontSize: 12.5,
               fontWeight: pw.FontWeight.bold,
-              color: PdfColor.fromHex('#0F172A'),
+              color: PdfColor.fromHex('#1E293B'),
             ),
           ),
           pw.SizedBox(height: 5),
@@ -574,7 +595,7 @@ class PdfReportService {
               color: PdfColors.white,
             ),
             headerDecoration: pw.BoxDecoration(
-              color: PdfColor.fromHex('#0F172A'),
+              color: PdfColor.fromHex('#1E293B'),
             ),
             cellStyle: const pw.TextStyle(fontSize: 10),
             cellPadding: const pw.EdgeInsets.symmetric(
@@ -611,7 +632,7 @@ class PdfReportService {
                   style: pw.TextStyle(
                     fontSize: 11,
                     fontWeight: pw.FontWeight.bold,
-                    color: PdfColor.fromHex('#0F172A'),
+                    color: PdfColor.fromHex('#1E293B'),
                   ),
                 ),
                 pw.SizedBox(height: 3),
@@ -635,7 +656,7 @@ class PdfReportService {
               ),
               style: pw.TextStyle(
                 fontSize: 8.5,
-                color: PdfColor.fromHex('#475569'),
+                color: PdfColor.fromHex('#64748B'),
               ),
             ),
           ),
@@ -660,7 +681,7 @@ class PdfReportService {
             style: pw.TextStyle(
               fontSize: 10,
               fontWeight: pw.FontWeight.bold,
-              color: PdfColor.fromHex('#0F172A'),
+              color: PdfColor.fromHex('#1E293B'),
             ),
           ),
         ),

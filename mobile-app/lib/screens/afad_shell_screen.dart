@@ -322,7 +322,7 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.emergencyRed,
+              foregroundColor: AppColors.primarySlate,
             ),
             child: const Text('Çıkış Yap'),
           ),
@@ -357,8 +357,8 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
           type: BottomNavigationBarType.fixed,
           backgroundColor: AppColors.surface,
           elevation: 0,
-          selectedItemColor: AppColors.emergencyRed,
-          unselectedItemColor: const Color(0xFF283044),
+          selectedItemColor: AppColors.primarySlate,
+          unselectedItemColor: AppColors.secondaryText,
           selectedFontSize: 12,
           unselectedFontSize: 12,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
@@ -556,7 +556,7 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
             child: FloatingActionButton.small(
               heroTag: 'afad_my_loc',
               backgroundColor: AppColors.surface,
-              foregroundColor: AppColors.emergencyRed,
+              foregroundColor: AppColors.primarySlate,
               onPressed: _focusMyLocation,
               child: const Icon(Icons.my_location_rounded),
             ),
@@ -569,7 +569,7 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
   Widget _buildMissionsTab() {
     return SafeArea(
       child: RefreshIndicator(
-        color: AppColors.emergencyRed,
+        color: AppColors.primarySlate,
         onRefresh: _loadMissions,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -598,7 +598,7 @@ class _AfadShellScreenState extends State<AfadShellScreen> {
                       padding: EdgeInsets.symmetric(vertical: 32),
                       child: Center(
                         child: CircularProgressIndicator(
-                          color: AppColors.emergencyRed,
+                          color: AppColors.primarySlate,
                         ),
                       ),
                     )
