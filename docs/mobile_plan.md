@@ -6,16 +6,17 @@
 - **Framework:** Flutter (Material 3) + FastAPI + YOLOv8 + SQLite.
 - **Backend Reference:** `../backend/main.py` & `../backend/database.py` (Cloud Space: `https://alsulibi-crisistriage-ai-api.hf.space`).
 
-## 2. Visual Theme
-- Background: `#F8FAFC`
-- Primary Dark Text: `#0F172A`
-- Primary Emergency Red: `#B91C1C`
-- Status Colors:
+## 2. Visual Theme (v3.1)
+- Primary Slate (`Koyu Arduvaz`): `#1E293B`
+- Emergency Red (`Acil Durum Kırmızısı`): `#DC2626`
+- Secondary Slate Gray (`Çelik Gri`): `#64748B`
+- Background (`Zemin Beyazı`): `#F8FAFC`
+- Semantic Triage Status Colors:
   - Critical Red: `#DC2626`
   - Caution Amber: `#D97706`
   - Safe Green: `#16A34A`
-- Typography: `Red Hat Text`, `Instrument Sans`, `Red Hat Mono`.
-- Style: Clean cards (`16px` border radius), clear icons, high-contrast typography.
+- Typography: `Red Hat Text` (headings), `Instrument Sans` (body), `Red Hat Mono` (numbers/coords).
+- Style: Clean cards (`16px` border radius), unified `AppSpacing` & `AppTypography` scale, high-contrast typography.
 
 ## 3. Roles & Strict Role-Based UI (v3.0)
 Canonical roles (legacy `Arama Kurtarma` maps automatically to `AFAD / Saha Ekibi`):
@@ -63,3 +64,14 @@ Canonical roles (legacy `Arama Kurtarma` maps automatically to `AFAD / Saha Ekib
 | **Phase 16** | `feat/phase-16-afad-map-missions` | AFAD-only portal (`Öncelik Haritası` via `flutter_map`, `Saha Görevleri`, `Görev Detayı` with `url_launcher` directions + citizen call + field status updates, `Profil`) | **Done** |
 | **Phase 17** | `feat/phase-17-pdf-qr-offline-queue` | Upgraded Turkish PDF (annotated photos, 3-choice survey, AI vs Engineer comparison, QR code via `qr_flutter`) + offline draft/queue (`connectivity_plus`) | **Done** |
 | **Phase 18** | `feat/phase-18-cloud-release-v3` | Upload v3.0 guide for HF Space, full verification, build final `app-release.apk`, tag `v3.0.0` | **Done** |
+
+### v3.1 Branding, UX, Hybrid Edge AI, Persistent DB & Notifications Roadmap (Phases 19–25)
+| Phase | Branch | Scope | Status |
+| :--- | :--- | :--- | :--- |
+| **Phase 19** | `feat/phase-19-branding-theme-icons` | New brand logo (`app_logo.png`), app icon (`app_icon.png` + `flutter_launcher_icons`), updated palette (`#1E293B`, `#DC2626`, `#64748B`, `#F8FAFC`), unified `AppSpacing` & `AppTypography`, PDF brand logo | **Done** |
+| **Phase 20** | `feat/phase-20-ux-navigation-cleanup` | Smart Back/PopScope (`Result → Ana Sayfa`, tab-0 reset & exit confirm), direct `112 Acil Ara`, folded optional `UAVT`, hidden dev `Sunucu Ayarı`, `Yenile` cleanup, cloud thumbnail loading, concise copy | Pending |
+| **Phase 21** | `feat/phase-21-citizen-onboarding-guide` | Comprehensive citizen guide (`Nasıl Çalışır?` with `Atla` & reopen button) + inline photo guidance during capture/upload, preserving flexible photo count & compression | Pending |
+| **Phase 22** | `feat/phase-22-smart-map-center` | Remove hardcoded `Hatay` default (rename demo team to `AFAD Saha Ekibi`), smart map camera (`fitBounds` confirmed pins → GPS → Turkey overview) | Pending |
+| **Phase 23** | `feat/phase-23-hybrid-edge-yolov8` | Export `best.pt` → `best.tflite`, Hybrid Edge-Cloud YOLOv8 (cloud online, on-device TFLite offline with bboxes), Store-and-Forward queue (`Eşitle` shown only when pending), `Acil SMS Gönder` | Pending |
+| **Phase 24** | `feat/phase-24-persistent-supabase-db` | Persistent Supabase PostgreSQL + Storage Bucket for users, reports, photos, reviews & notifications (automatic SQLite fallback locally) | Pending |
+| **Phase 25** | `feat/phase-25-notifications-release` | Real notifications for all 3 roles (`flutter_local_notifications` + Firebase `FCM` Option B + in-app bell badge), full verification, final `app-release.apk`, tag `v3.1.0` | Pending |

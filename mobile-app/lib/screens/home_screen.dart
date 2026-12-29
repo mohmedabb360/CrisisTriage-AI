@@ -229,8 +229,8 @@ class _HomeScreenState extends State<HomeScreen> {
         type: BottomNavigationBarType.fixed,
         backgroundColor: AppColors.surface,
         elevation: 0,
-        selectedItemColor: AppColors.emergencyRed,
-        unselectedItemColor: const Color(0xFF283044),
+        selectedItemColor: AppColors.primarySlate,
+        unselectedItemColor: AppColors.secondaryText,
         selectedFontSize: 12,
         unselectedFontSize: 12,
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
@@ -264,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return SafeArea(
       child: RefreshIndicator(
-        color: AppColors.emergencyRed,
+        color: AppColors.primarySlate,
         onRefresh: _loadHistory,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -410,14 +410,14 @@ class _HomeScreenState extends State<HomeScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.emergencyRed,
-            Color(0xFF93000B),
+            AppColors.primarySlate,
+            Color(0xFF0F172A),
           ],
         ),
         borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         boxShadow: [
           BoxShadow(
-            color: AppColors.emergencyRed.withValues(alpha: 0.28),
+            color: AppColors.primarySlate.withValues(alpha: 0.24),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -664,7 +664,7 @@ class _HomeScreenState extends State<HomeScreen> {
         TextButton(
           onPressed: () => _selectTab(2),
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.emergencyRed,
+            foregroundColor: AppColors.primarySlate,
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           ),
           child: const Text(
@@ -706,7 +706,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const Icon(
               Icons.fact_check_outlined,
               size: 28,
-              color: Color(0xFF283044),
+              color: AppColors.secondaryText,
             ),
           ),
           const SizedBox(height: 12),
@@ -819,7 +819,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF283044),
+                          color: AppColors.secondaryText,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -917,7 +917,7 @@ class _StatCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: Color(0xFF283044),
+              color: AppColors.secondaryText,
             ),
           ),
           const SizedBox(height: 6),

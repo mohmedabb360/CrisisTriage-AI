@@ -188,7 +188,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF283044),
+                  color: AppColors.secondaryText,
                 ),
               ),
             ],
@@ -388,7 +388,7 @@ class _SignupScreenState extends State<SignupScreen> {
               child: ElevatedButton(
                 onPressed: _isSubmitting ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.emergencyRed,
+                  backgroundColor: AppColors.primarySlate,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -470,8 +470,8 @@ class _SignupScreenState extends State<SignupScreen> {
                       fontWeight:
                           isSelected ? FontWeight.w600 : FontWeight.w500,
                       color: isSelected
-                          ? AppColors.emergencyRed
-                          : const Color(0xFF283044),
+                          ? AppColors.primarySlate
+                          : AppColors.secondaryText,
                     ),
                   ),
                 ),
@@ -491,13 +491,13 @@ class _SignupScreenState extends State<SignupScreen> {
           'Zaten hesabınız var mı?',
           style: TextStyle(
             fontSize: 14,
-            color: Color(0xFF283044),
+            color: AppColors.secondaryText,
           ),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.emergencyRed,
+            foregroundColor: AppColors.primarySlate,
             padding: const EdgeInsets.symmetric(horizontal: 6),
           ),
           child: const Text(
@@ -549,7 +549,7 @@ class _SignupScreenState extends State<SignupScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.emergencyRed, width: 1.8),
+        borderSide: const BorderSide(color: AppColors.primarySlate, width: 1.8),
       ),
     );
   }

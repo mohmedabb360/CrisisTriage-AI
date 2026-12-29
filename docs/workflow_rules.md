@@ -72,3 +72,12 @@ When reaching **Phase 4** (live backend testing on a real Android phone over USB
 - [x] **Phase 16 (`feat/phase-16-afad-map-missions`):** AFAD-only portal (`Öncelik Haritası` via `flutter_map`, `Saha Görevleri`, `Görev Detayı` with directions/call/field status, `Profil`) — merged to `main`
 - [x] **Phase 17 (`feat/phase-17-pdf-qr-offline-queue`):** Upgraded Turkish PDF with annotated photos, AI vs Engineer comparison, QR code (`qr_flutter`) + offline draft/queue (`connectivity_plus`) — merged to `main`
 - [x] **Phase 18 (`feat/phase-18-cloud-release-v3`):** Cloud HF Space v3.0 upload guide, full verification, final `app-release.apk`, tag `v3.0.0` — merged to `main` (`v3.0.0`)
+
+### v3.1 Branding, UX, Hybrid Edge AI, Persistent DB & Notifications (Phases 19–25)
+- [x] **Phase 19 (`feat/phase-19-branding-theme-icons`):** New brand logo (`app_logo.png`), app icon (`app_icon.png` + `flutter_launcher_icons`), updated palette (`#1E293B`, `#DC2626`, `#64748B`, `#F8FAFC`), unified typography & spacing scale, PDF brand logo — merged to `main`
+- [ ] **Phase 20 (`feat/phase-20-ux-navigation-cleanup`):** Navigation UX (`Result → Ana Sayfa`, `PopScope` exit confirmation), direct `112 Acil Ara`, folded `UAVT`, hidden dev `Sunucu Ayarı`, `Yenile` cleanup, cloud thumbnail previews, concise copy
+- [ ] **Phase 21 (`feat/phase-21-citizen-onboarding-guide`):** Comprehensive citizen guide (`Nasıl Çalışır?` with `Atla` & reopen button) + inline photo guidance
+- [ ] **Phase 22 (`feat/phase-22-smart-map-center`):** Remove `Hatay` hardcode, smart map camera (`fitBounds` → GPS → Turkey overview)
+- [ ] **Phase 23 (`feat/phase-23-hybrid-edge-yolov8`):** Hybrid Edge-Cloud YOLOv8 (`best.tflite` offline + server online) + Store-and-Forward sync queue + `Acil SMS Gönder`
+- [ ] **Phase 24 (`feat/phase-24-persistent-supabase-db`):** Persistent Supabase PostgreSQL + Storage Bucket (with local SQLite fallback)
+- [ ] **Phase 25 (`feat/phase-25-notifications-release`):** Real notifications for all 3 roles (`flutter_local_notifications` + Firebase `FCM` Option B), verification, final APK, tag `v3.1.0`

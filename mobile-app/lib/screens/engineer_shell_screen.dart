@@ -140,7 +140,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.emergencyRed,
+              foregroundColor: AppColors.primarySlate,
             ),
             child: const Text('Çıkış Yap'),
           ),
@@ -180,8 +180,8 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
           type: BottomNavigationBarType.fixed,
           backgroundColor: AppColors.surface,
           elevation: 0,
-          selectedItemColor: AppColors.emergencyRed,
-          unselectedItemColor: const Color(0xFF283044),
+          selectedItemColor: AppColors.primarySlate,
+          unselectedItemColor: AppColors.secondaryText,
           selectedFontSize: 12,
           unselectedFontSize: 12,
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
@@ -215,7 +215,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
 
     return SafeArea(
       child: RefreshIndicator(
-        color: AppColors.emergencyRed,
+        color: AppColors.primarySlate,
         onRefresh: _loadReports,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -348,7 +348,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
                       padding: EdgeInsets.symmetric(vertical: 32),
                       child: Center(
                         child: CircularProgressIndicator(
-                          color: AppColors.emergencyRed,
+                          color: AppColors.primarySlate,
                         ),
                       ),
                     )
@@ -399,7 +399,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
   Widget _buildConfirmedTab(List<TriageResult> confirmedReports) {
     return SafeArea(
       child: RefreshIndicator(
-        color: AppColors.emergencyRed,
+        color: AppColors.primarySlate,
         onRefresh: _loadReports,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

@@ -95,38 +95,19 @@ class _SplashView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Spacer(),
-                const CrisisLogo(size: 84),
-                const SizedBox(height: 18),
-                const Text(
-                  'CrisisTriage-AI',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryText,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const SizedBox(
-                  width: 260,
-                  child: Text(
-                    'Yapay Zekâ Destekli Hızlı Yapısal Hasar Tespiti',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF283044),
-                      height: 1.4,
-                    ),
-                  ),
+                const CrisisLogo(
+                  fullBrand: true,
+                  showContainer: false,
+                  size: 240,
                 ),
                 const Spacer(),
                 SizedBox(
@@ -135,7 +116,7 @@ class _SplashView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                     child: const LinearProgressIndicator(
                       minHeight: 4,
-                      color: AppColors.emergencyRed,
+                      color: AppColors.primarySlate,
                       backgroundColor: AppColors.border,
                     ),
                   ),
