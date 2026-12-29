@@ -52,7 +52,7 @@ DEMO_ACCOUNTS: list[dict[str, Any]] = [
         "password": "Demo1234!",
     },
     {
-        "full_name": "Hatay AFAD Ekibi",
+        "full_name": "AFAD Saha Ekibi",
         "email": "afad@crisistriage.tr",
         "phone": "0532 300 30 03",
         "role": ROLE_AFAD,
