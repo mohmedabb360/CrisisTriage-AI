@@ -21,12 +21,14 @@ class ResultScreen extends StatefulWidget {
     this.isAlreadySaved = false,
     this.accessToken,
     this.onReportSaved,
+    this.onReturnToHome,
   });
 
   final TriageResult result;
   final bool isAlreadySaved;
   final String? accessToken;
   final VoidCallback? onReportSaved;
+  final VoidCallback? onReturnToHome;
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -282,65 +284,78 @@ Tavsiye: ${result.recommendation}
     }
   }
 
+  void _handleBack() {
+    Navigator.of(context).pop();
+    widget.onReturnToHome?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final result = widget.result;
     final visuals = _TriageVisuals.fromCode(result.effectiveTriageCode);
     final displayPhotos = _buildDisplayPhotos(result);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildTopHeader(context),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildStatusBanner(visuals),
-                        const SizedBox(height: 10),
-                        _buildWorkflowComparisonCard(result),
-                        if (result.isRed) ...[
+    return PopScope(
+      canPop: widget.onReturnToHome == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _buildTopHeader(context),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildStatusBanner(visuals),
                           const SizedBox(height: 10),
-                          _buildRedEmergencyWarning(),
-                        ],
-                        if (result.hasLocation) ...[
-                          const SizedBox(height: 12),
-                          _buildLocationChip(result),
-                        ],
-                        const SizedBox(height: 14),
-                        _buildPhotoGalleryCard(result, displayPhotos),
-                        const SizedBox(height: 14),
-                        _buildFindingsCard(result),
-                        if (result.engineerNote != null &&
-                            result.engineerNote!.trim().isNotEmpty) ...[
+                          _buildWorkflowComparisonCard(result),
+                          if (result.isRed) ...[
+                            const SizedBox(height: 10),
+                            _buildRedEmergencyWarning(),
+                          ],
+                          if (result.hasLocation) ...[
+                            const SizedBox(height: 12),
+                            _buildLocationChip(result),
+                          ],
                           const SizedBox(height: 14),
-                          _buildEngineerNoteCard(result),
-                        ],
-                        if (result.fieldNote != null &&
-                            result.fieldNote!.trim().isNotEmpty) ...[
+                          _buildPhotoGalleryCard(result, displayPhotos),
                           const SizedBox(height: 14),
-                          _buildFieldNoteCard(result),
+                          _buildFindingsCard(result),
+                          if (result.engineerNote != null &&
+                              result.engineerNote!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            _buildEngineerNoteCard(result),
+                          ],
+                          if (result.fieldNote != null &&
+                              result.fieldNote!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            _buildFieldNoteCard(result),
+                          ],
+                          const SizedBox(height: 14),
+                          _buildAdviceCard(result, visuals),
+                          const SizedBox(height: 14),
+                          _buildLegalDisclaimerCard(),
+                          const SizedBox(height: 8),
                         ],
-                        const SizedBox(height: 14),
-                        _buildAdviceCard(result, visuals),
-                        const SizedBox(height: 14),
-                        _buildLegalDisclaimerCard(),
-                        const SizedBox(height: 8),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            _buildBottomActions(),
-          ],
+              _buildBottomActions(),
+            ],
+          ),
         ),
       ),
     );
@@ -368,7 +383,7 @@ Tavsiye: ${result.recommendation}
                 ),
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: () => Navigator.of(context).pop(),
+                  onTap: _handleBack,
                   child: const SizedBox(
                     width: 44,
                     height: 44,

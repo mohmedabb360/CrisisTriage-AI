@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
@@ -7,6 +6,7 @@ import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/report_badges.dart';
+import '../widgets/report_thumbnail.dart';
 import '../widgets/server_settings_dialog.dart';
 import 'engineer_review_screen.dart';
 
@@ -159,49 +159,63 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
     final confirmedReports =
         _sortByPriority(_reports.where((r) => !r.isPendingReview).toList());
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          _buildPendingTab(pendingReports, confirmedReports.length),
-          _buildConfirmedTab(confirmedReports),
-          _buildProfileTab(pendingReports.length, confirmedReports.length),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: Color(0xFFCBD5E1))),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (idx) => setState(() => _currentIndex = idx),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          selectedItemColor: AppColors.primarySlate,
-          unselectedItemColor: AppColors.secondaryText,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.assignment_late_outlined),
-              activeIcon: Icon(Icons.assignment_late),
-              label: 'Mühendis Paneli',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.verified_outlined),
-              activeIcon: Icon(Icons.verified),
-              label: 'Onaylı Dosyalar',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Profil',
-            ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (_currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+          return;
+        }
+        final shouldExit = await showExitConfirmDialog(context);
+        if (shouldExit) {
+          await SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            _buildPendingTab(pendingReports, confirmedReports.length),
+            _buildConfirmedTab(confirmedReports),
+            _buildProfileTab(pendingReports.length, confirmedReports.length),
           ],
+        ),
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: Color(0xFFCBD5E1))),
+          ),
+          child: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (idx) => setState(() => _currentIndex = idx),
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: AppColors.surface,
+            elevation: 0,
+            selectedItemColor: AppColors.primarySlate,
+            unselectedItemColor: AppColors.secondaryText,
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.assignment_late_outlined),
+                activeIcon: Icon(Icons.assignment_late),
+                label: 'Mühendis Paneli',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.verified_outlined),
+                activeIcon: Icon(Icons.verified),
+                label: 'Onaylı Dosyalar',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.person_outline),
+                activeIcon: Icon(Icons.person),
+                label: 'Profil',
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -542,20 +556,30 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _loadReports,
-                  icon: const Icon(Icons.sync_rounded, size: 18),
-                  label: const Text('Listeyi Yenile ve Eşitle'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => showServerSettingsDialog(context),
-                  icon: const Icon(Icons.dns_outlined, size: 18),
-                  label: const Text('Sunucu Ayarı'),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Yenile'),
                 ),
                 const SizedBox(height: 10),
                 ElevatedButton.icon(
                   onPressed: _confirmLogout,
                   icon: const Icon(Icons.logout_rounded, size: 18),
                   label: const Text('Çıkış Yap'),
+                ),
+                const SizedBox(height: 20),
+                Center(
+                  child: GestureDetector(
+                    onLongPress: () => showServerSettingsDialog(context),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                      child: Text(
+                        'CrisisTriage-AI v3.1',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.secondaryText,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -566,10 +590,6 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
   }
 
   Widget _buildReportCard(TriageResult item) {
-    final filePath = item.imagePath;
-    final hasFile =
-        filePath != null && filePath.isNotEmpty && File(filePath).existsSync();
-
     return Container(
       decoration: _cardDecoration(),
       child: Material(
@@ -600,21 +620,7 @@ class _EngineerShellScreenState extends State<EngineerShellScreen> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    color: const Color(0xFFF1F5F9),
-                    child: hasFile
-                        ? Image.file(File(filePath), fit: BoxFit.cover)
-                        : const Icon(
-                            Icons.apartment_rounded,
-                            size: 26,
-                            color: AppColors.secondaryText,
-                          ),
-                  ),
-                ),
+                ReportThumbnail(report: item, size: 60, radius: 12),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_result.dart';
@@ -9,6 +9,7 @@ import '../services/local_storage_service.dart';
 import '../services/offline_queue_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/report_badges.dart';
+import '../widgets/report_thumbnail.dart';
 import 'assessment_screen.dart';
 import 'history_profile_screen.dart';
 import 'result_screen.dart';
@@ -189,29 +190,43 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          _buildDashboardTab(),
-          AssessmentScreen(
-            onBackToHome: () => _selectTab(0),
-            onAnalysisCompleted: _handleAnalysisCompleted,
-            accessToken: widget.session.accessToken,
-            citizenName: widget.session.fullName,
-            citizenPhone: widget.session.phone,
-          ),
-          HistoryProfileScreen(
-            session: widget.session,
-            history: _history,
-            onRefresh: _loadHistory,
-            onDeleteReport: _handleDeleteReport,
-            onLogout: widget.onLogout,
-          ),
-        ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (_currentIndex != 0) {
+          _selectTab(0);
+          return;
+        }
+        final shouldExit = await showExitConfirmDialog(context);
+        if (shouldExit) {
+          await SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            _buildDashboardTab(),
+            AssessmentScreen(
+              onBackToHome: () => _selectTab(0),
+              onAnalysisCompleted: _handleAnalysisCompleted,
+              accessToken: widget.session.accessToken,
+              citizenName: widget.session.fullName,
+              citizenPhone: widget.session.phone,
+            ),
+            HistoryProfileScreen(
+              session: widget.session,
+              history: _history,
+              onRefresh: _loadHistory,
+              onDeleteReport: _handleDeleteReport,
+              onLogout: widget.onLogout,
+            ),
+          ],
+        ),
+        bottomNavigationBar: _buildBottomNav(),
       ),
-      bottomNavigationBar: _buildBottomNav(),
     );
   }
 
@@ -742,10 +757,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildRecentInspectionCard(TriageResult item) {
     final title = item.displayTitle;
-    final filePath = item.imagePath;
-    final hasFile = filePath != null &&
-        filePath.isNotEmpty &&
-        File(filePath).existsSync();
 
     return Container(
       decoration: BoxDecoration(
@@ -778,24 +789,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 64,
-                    height: 64,
-                    color: const Color(0xFFF1F5F9),
-                    child: hasFile
-                        ? Image.file(
-                            File(filePath),
-                            fit: BoxFit.cover,
-                          )
-                        : const Icon(
-                            Icons.apartment_rounded,
-                            size: 28,
-                            color: AppColors.secondaryText,
-                          ),
-                  ),
-                ),
+                ReportThumbnail(report: item, size: 62, radius: 12),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

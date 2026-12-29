@@ -579,16 +579,18 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
-        TextButton.icon(
-          onPressed: () => showServerSettingsDialog(context),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.secondaryText,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          ),
-          icon: const Icon(Icons.dns_outlined, size: 16),
-          label: const Text(
-            'Sunucu Ayarı',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        GestureDetector(
+          onLongPress: () => showServerSettingsDialog(context),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            child: Text(
+              'CrisisTriage-AI v3.1',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.secondaryText,
+              ),
+            ),
           ),
         ),
       ],
