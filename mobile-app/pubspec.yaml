@@ -49,6 +49,8 @@ dependencies:
   url_launcher: ^6.3.3
   qr_flutter: ^4.1.0
   connectivity_plus: ^7.3.1
+  tflite_flutter: ^0.12.1
+  image: ^4.15.1
 
 dev_dependencies:
   flutter_test:
@@ -76,6 +78,7 @@ flutter:
   assets:
     - assets/images/app_logo.png
     - assets/icon/app_icon.png
+    - assets/models/best.tflite
 
   # To add assets to your application, add an assets section, like this:
   # assets:

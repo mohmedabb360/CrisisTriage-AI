@@ -78,6 +78,6 @@ When reaching **Phase 4** (live backend testing on a real Android phone over USB
 - [x] **Phase 20 (`feat/phase-20-ux-navigation-cleanup`):** Navigation UX (`Result → Ana Sayfa`, `PopScope` exit confirmation), direct `112 Acil Ara`, folded `UAVT`, hidden dev `Sunucu Ayarı`, `Yenile` cleanup, cloud thumbnail previews, concise copy — merged to `main`
 - [x] **Phase 21 (`feat/phase-21-citizen-onboarding-guide`):** Comprehensive citizen guide (`Nasıl Çalışır?` with `Atla` & reopen button) + inline photo guidance — merged to `main`
 - [x] **Phase 22 (`feat/phase-22-smart-map-center`):** Remove `Hatay` hardcode, smart map camera (`fitBounds` → GPS → Turkey overview) — merged to `main`
-- [ ] **Phase 23 (`feat/phase-23-hybrid-edge-yolov8`):** Hybrid Edge-Cloud YOLOv8 (`best.tflite` offline + server online) + Store-and-Forward sync queue + `Acil SMS Gönder`
+- [x] **Phase 23 (`feat/phase-23-hybrid-edge-yolov8`):** Hybrid Edge-Cloud YOLOv8 (`best.tflite` offline + server online) + Store-and-Forward sync queue + `Acil SMS Gönder` — merged to `main`
 - [ ] **Phase 24 (`feat/phase-24-persistent-supabase-db`):** Persistent Supabase PostgreSQL + Storage Bucket (with local SQLite fallback)
 - [ ] **Phase 25 (`feat/phase-25-notifications-release`):** Real notifications for all 3 roles (`flutter_local_notifications` + Firebase `FCM` Option B), verification, final APK, tag `v3.1.0`
