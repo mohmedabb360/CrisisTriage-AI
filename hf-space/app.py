@@ -1,7 +1,7 @@
 import os
 import time
 
-# Yazılabilir dizinler
+# Yazılabilir geçici dizinler (DATABASE_URL ayarlıysa Supabase PostgreSQL kullanılır)
 os.environ.setdefault("CRISIS_DB_PATH", "/tmp/crisistriage.db")
 os.environ.setdefault("CRISIS_UPLOAD_DIR", "/tmp/uploads")
 os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp/Ultralytics")
@@ -9,19 +9,26 @@ os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp/Ultralytics")
 import gradio as gr
 import spaces
 
-from main import MAX_PHOTOS_PER_REPORT, app as fastapi_app
+from main import (
+    MAX_PHOTOS_PER_REPORT,
+    _get_storage_mode,
+    app as fastapi_app,
+    get_db_engine_name,
+)
 
 
 @spaces.GPU
 def _zerogpu_status() -> str:
-    return "CrisisTriage-AI API Online (v3.0)"
+    return (
+        f"CrisisTriage-AI API Online (v3.1) | "
+        f"DB: {get_db_engine_name()} | Storage: {_get_storage_mode()}"
+    )
 
 
 with gr.Blocks(title="CrisisTriage-AI API") as demo:
     gr.Markdown(
-        "# CrisisTriage-AI — Cloud Backend API (v3.0)\n"
-        "FastAPI + YOLOv8 + SQLite (RBAC + Çoklu Fotoğraf + İş Akışı) servisi aktif. "
-        "Mobil uygulama bu Space adresine bağlanabilir."
+        "# CrisisTriage-AI — Cloud Backend API (v3.1)\n"
+        "FastAPI + YOLOv8 + PostgreSQL/SQLite + Bildirimler (FCM) servisi aktif."
     )
     btn = gr.Button("Sunucu Durumunu Kontrol Et")
     out = gr.Textbox(label="Durum")
@@ -36,7 +43,6 @@ if __name__ == "__main__":
         prevent_thread_lock=True,
     )
 
-    # Tüm özel FastAPI uç noktalarını doğrudan Gradio'nun canlı FastAPI sunucusuna ekle
     api_paths = {
         "/analyze",
         "/auth/register",
@@ -47,6 +53,10 @@ if __name__ == "__main__":
         "/reports/{report_id}",
         "/reports/{report_id}/engineer-review",
         "/reports/{report_id}/field-status",
+        "/notifications",
+        "/notifications/{notif_id}/read",
+        "/notifications/read-all",
+        "/notifications/fcm-token",
         "/uploads/{filename}",
     }
     for route in fastapi_app.routes:
@@ -58,8 +68,10 @@ if __name__ == "__main__":
         return {
             "status": "online",
             "message": "CrisisTriage-AI Backend is running!",
-            "version": "3.0",
+            "version": "3.1",
             "max_photos_per_report": MAX_PHOTOS_PER_REPORT,
+            "db_engine": get_db_engine_name(),
+            "storage_mode": _get_storage_mode(),
         }
 
     while True:
