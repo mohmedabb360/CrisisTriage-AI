@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/offline_queue_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/citizen_onboarding_sheet.dart';
 import '../widgets/report_badges.dart';
 import '../widgets/report_thumbnail.dart';
 import 'assessment_screen.dart';
@@ -66,6 +67,15 @@ class _HomeScreenState extends State<HomeScreen> {
         _syncOfflineQueue(silentIfEmpty: true);
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowCitizenOnboarding();
+    });
+  }
+
+  Future<void> _maybeShowCitizenOnboarding() async {
+    final show = await _storageService.shouldShowCitizenOnboarding();
+    if (!mounted || !show) return;
+    await showCitizenOnboardingSheet(context);
   }
 
   @override
@@ -299,7 +309,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   _buildHeroActionCard(),
                   const SizedBox(height: 12),
                   _buildEmergencyQuickStrip(),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => showCitizenOnboardingSheet(context),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primarySlate,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(0, 34),
+                      ),
+                      icon: const Icon(Icons.menu_book_outlined, size: 17),
+                      label: const Text(
+                        'Nasıl Çalışır?',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   _buildQuickStatsGrid(
                     totalCount: totalCount,
                     redCount: redCount,

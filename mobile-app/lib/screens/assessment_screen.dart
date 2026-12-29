@@ -681,6 +681,37 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _InlinePhotoTip(
+                  dotColor: Color(0xFF15803D),
+                  label: 'Çekin:',
+                  text: 'Kolon, kiriş, X çatlak, görünür demir, dış cephe',
+                ),
+                SizedBox(height: 4),
+                _InlinePhotoTip(
+                  dotColor: AppColors.criticalRed,
+                  label: 'Kaçının:',
+                  text: 'Boya/sıva çatlağı, dağınık eşya, karanlık/bulanık kare',
+                ),
+                SizedBox(height: 4),
+                _InlinePhotoTip(
+                  dotColor: Color(0xFF1D4ED8),
+                  label: 'Teknik:',
+                  text: '1.5–2 m genel + yakın çekim, dik açı, gerekirse flaş',
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 10),
           if (showLongWarning) ...[
             Container(
@@ -1443,4 +1474,52 @@ class _DashedRRectPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.radius != radius;
+}
+
+class _InlinePhotoTip extends StatelessWidget {
+  const _InlinePhotoTip({
+    required this.dotColor,
+    required this.label,
+    required this.text,
+  });
+
+  final Color dotColor;
+  final String label;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: RichText(
+            text: TextSpan(
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.primaryText,
+                height: 1.3,
+              ),
+              children: [
+                TextSpan(
+                  text: '$label ',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: dotColor),
+                ),
+                TextSpan(text: text),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
