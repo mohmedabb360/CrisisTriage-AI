@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import urllib.request
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,26 +17,38 @@ from ultralytics import YOLO
 from database import (
     ROLE_AFAD,
     ROLE_ENGINEER,
+    STATUS_FIELD_IN_PROGRESS,
     STATUS_PENDING_REVIEW,
     apply_engineer_review,
     apply_field_status,
     authenticate_user,
     create_access_token,
+    create_notification,
     create_user,
     decode_access_token,
     delete_report,
+    get_db_engine_name,
     get_demo_accounts,
+    get_device_tokens,
     get_user_by_id,
     init_db,
+    list_notifications_for_user,
     list_reports_for_user,
+    mark_all_notifications_read,
+    mark_notification_read,
     normalize_role,
+    save_device_token,
     upsert_report,
 )
 
-APP_VERSION = "3.0"
+APP_VERSION = "3.1"
 MAX_PHOTOS_PER_REPORT = int(os.environ.get("MAX_PHOTOS_PER_REPORT", "15"))
 MAX_IMAGE_SIDE = 1280
 JPEG_QUALITY = 80
+
+SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+SUPABASE_SERVICE_KEY = (os.environ.get("SUPABASE_SERVICE_KEY") or "").strip()
+SUPABASE_BUCKET = (os.environ.get("SUPABASE_BUCKET") or "report-photos").strip()
 
 app = FastAPI(title="CrisisTriage-AI API", version=APP_VERSION)
 
@@ -46,6 +59,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def _get_storage_mode() -> str:
+    return "supabase" if (SUPABASE_URL and SUPABASE_SERVICE_KEY) else "local"
 
 
 def _resolve_upload_dir() -> Path:
@@ -70,6 +87,110 @@ def _resolve_model_path() -> str:
         if candidate.exists():
             return str(candidate)
     return "../ai-model/best.pt"
+
+
+def _upload_photo_bytes(filename: str, jpeg_bytes: bytes) -> str:
+    if _get_storage_mode() == "supabase":
+        try:
+            upload_url = (
+                f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{filename}"
+            )
+            req = urllib.request.Request(
+                upload_url,
+                data=jpeg_bytes,
+                method="POST",
+                headers={
+                    "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
+                    "apikey": SUPABASE_SERVICE_KEY,
+                    "Content-Type": "image/jpeg",
+                    "x-upsert": "true",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if 200 <= resp.status < 300:
+                    return (
+                        f"{SUPABASE_URL}/storage/v1/object/public/"
+                        f"{SUPABASE_BUCKET}/{filename}"
+                    )
+        except Exception:
+            pass
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    save_path = UPLOAD_DIR / filename
+    save_path.write_bytes(jpeg_bytes)
+    return f"/uploads/{filename}"
+
+
+_firebase_initialized = False
+
+
+def _send_fcm_push(
+    title: str,
+    body: str,
+    severity: str,
+    user_id: int | None = None,
+    target_role: str | None = None,
+    report_id: str | None = None,
+) -> None:
+    global _firebase_initialized
+    cred_json = (os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON") or "").strip()
+    if not cred_json:
+        return
+
+    try:
+        import firebase_admin
+        from firebase_admin import credentials, messaging
+
+        if not _firebase_initialized:
+            if not firebase_admin._apps:
+                cred_data = json.loads(cred_json)
+                cred = credentials.Certificate(cred_data)
+                firebase_admin.initialize_app(cred)
+            _firebase_initialized = True
+
+        tokens = get_device_tokens(user_id=user_id, role=target_role)
+        if not tokens:
+            return
+
+        message = messaging.MulticastMessage(
+            notification=messaging.Notification(title=title, body=body),
+            data={
+                "severity": severity,
+                "report_id": report_id or "",
+            },
+            tokens=tokens,
+        )
+        messaging.send_each_for_multicast(message)
+    except Exception:
+        # Non-blocking push notification failure should never break workflow APIs
+        pass
+
+
+def _notify(
+    title: str,
+    body: str,
+    severity: str = "INFO",
+    user_id: int | None = None,
+    target_role: str | None = None,
+    report_id: str | None = None,
+) -> dict[str, Any]:
+    notif = create_notification(
+        title=title,
+        body=body,
+        severity=severity,
+        user_id=user_id,
+        target_role=target_role,
+        report_id=report_id,
+    )
+    _send_fcm_push(
+        title=title,
+        body=body,
+        severity=severity,
+        user_id=user_id,
+        target_role=target_role,
+        report_id=report_id,
+    )
+    return notif
 
 
 UPLOAD_DIR = _resolve_upload_dir()
@@ -122,6 +243,11 @@ class EngineerReviewRequest(BaseModel):
 class FieldStatusRequest(BaseModel):
     workflow_status: str
     field_note: str | None = None
+
+
+class FcmTokenRequest(BaseModel):
+    token: str
+    platform: str = "android"
 
 
 def _get_optional_user(authorization: str | None) -> dict[str, Any] | None:
@@ -245,6 +371,8 @@ def home():
         "message": "CrisisTriage-AI Backend is running!",
         "version": APP_VERSION,
         "max_photos_per_report": MAX_PHOTOS_PER_REPORT,
+        "db_engine": get_db_engine_name(),
+        "storage_mode": _get_storage_mode(),
     }
 
 
@@ -255,6 +383,8 @@ def health():
         "message": "CrisisTriage-AI Backend is running!",
         "version": APP_VERSION,
         "max_photos_per_report": MAX_PHOTOS_PER_REPORT,
+        "db_engine": get_db_engine_name(),
+        "storage_mode": _get_storage_mode(),
     }
 
 
@@ -361,7 +491,18 @@ def save_report(
     authorization: str | None = Header(default=None),
 ):
     user = _require_user(authorization)
-    return upsert_report(payload.model_dump(), user["id"], user=user)
+    result = upsert_report(payload.model_dump(), user["id"], user=user)
+    if result.get("is_new") and result.get("workflow_status") == STATUS_PENDING_REVIEW:
+        label = (payload.building_label or "").strip() or f"Bina #{payload.id[-6:]}"
+        ai_code = (payload.ai_triage_code or payload.triage_code or "YELLOW").upper()
+        _notify(
+            title="Yeni Hasar Talebi",
+            body=f"{label} için {ai_code} ön kodlu inceleme talebi oluşturuldu.",
+            severity=ai_code,
+            target_role=ROLE_ENGINEER,
+            report_id=payload.id,
+        )
+    return result
 
 
 @app.delete("/reports/{report_id}")
@@ -401,6 +542,25 @@ def engineer_review_report(
 
     if updated is None:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı.")
+
+    label = (updated.get("building_label") or "").strip() or f"Bina #{report_id[-6:]}"
+    final_code = updated.get("final_triage_code") or updated.get("triage_code") or "YELLOW"
+    _notify(
+        title="Mühendis Onaylı Yeni Görev",
+        body=f"{label} ({final_code}) öncelik haritasına eklendi.",
+        severity=final_code,
+        target_role=ROLE_AFAD,
+        report_id=report_id,
+    )
+    if updated.get("user_id") is not None:
+        _notify(
+            title="Raporunuz Onaylandı",
+            body=f"{label} için mühendis kararı: {final_code}.",
+            severity=final_code,
+            user_id=int(updated["user_id"]),
+            report_id=report_id,
+        )
+
     return {"status": "confirmed", "report": updated}
 
 
@@ -428,7 +588,58 @@ def update_field_status(
 
     if updated is None:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı.")
+
+    if updated.get("user_id") is not None:
+        label = (updated.get("building_label") or "").strip() or f"Bina #{report_id[-6:]}"
+        is_en_route = updated.get("workflow_status") == STATUS_FIELD_IN_PROGRESS
+        _notify(
+            title="AFAD Ekibi Yola Çıktı" if is_en_route else "Yerinde İnceleme Tamamlandı",
+            body=(
+                f"{label} için saha ekibi yola çıktı."
+                if is_en_route
+                else f"{label} için saha incelemesi tamamlandı."
+            ),
+            severity="YELLOW" if is_en_route else "GREEN",
+            user_id=int(updated["user_id"]),
+            report_id=report_id,
+        )
+
     return {"status": "updated", "report": updated}
+
+
+@app.get("/notifications")
+def get_notifications(authorization: str | None = Header(default=None)):
+    user = _require_user(authorization)
+    items = list_notifications_for_user(user)
+    unread_count = sum(1 for item in items if not item["is_read"])
+    return {"notifications": items, "unread_count": unread_count}
+
+
+@app.patch("/notifications/{notif_id}/read")
+def read_notification(
+    notif_id: int,
+    authorization: str | None = Header(default=None),
+):
+    user = _require_user(authorization)
+    mark_notification_read(notif_id, user)
+    return {"status": "ok", "id": notif_id}
+
+
+@app.post("/notifications/read-all")
+def read_all_notifications(authorization: str | None = Header(default=None)):
+    user = _require_user(authorization)
+    count = mark_all_notifications_read(user)
+    return {"status": "ok", "updated": count}
+
+
+@app.post("/notifications/fcm-token")
+def register_fcm_token(
+    payload: FcmTokenRequest,
+    authorization: str | None = Header(default=None),
+):
+    user = _require_user(authorization)
+    save_device_token(user["id"], payload.token, payload.platform)
+    return {"status": "registered"}
 
 
 @app.post("/analyze")
@@ -477,7 +688,6 @@ async def analyze_building(
 
     report_id = f"rpt-{uuid.uuid4().hex[:12]}"
     created_at_iso = datetime.now(timezone.utc).isoformat()
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
     photos_payload: list[dict[str, Any]] = []
     all_detections: list[dict[str, Any]] = []
@@ -500,8 +710,9 @@ async def analyze_building(
 
             photo_id = f"{report_id}-p{idx + 1}"
             filename = f"{photo_id}_{uuid.uuid4().hex[:6]}.jpg"
-            save_path = UPLOAD_DIR / filename
-            img.save(str(save_path), format="JPEG", quality=JPEG_QUALITY, optimize=True)
+            buffer = io.BytesIO()
+            img.save(buffer, format="JPEG", quality=JPEG_QUALITY, optimize=True)
+            photo_url = _upload_photo_bytes(filename, buffer.getvalue())
 
             # Run YOLOv8 on CPU to stay compatible with HF Spaces ZeroGPU
             results = model.predict(img, conf=0.25, device="cpu")
@@ -527,6 +738,8 @@ async def analyze_building(
                     all_detections.append(det_item)
 
                     name_lower = class_name.lower()
+                    if name_lower == "normal":
+                        continue
                     if "major" in name_lower or "severe" in name_lower:
                         has_major_damage = True
                         if _severity_rank("RED") > _severity_rank(photo_worst):
@@ -543,7 +756,7 @@ async def analyze_building(
             photos_payload.append(
                 {
                     "id": photo_id,
-                    "photo_url": f"/uploads/{filename}",
+                    "photo_url": photo_url,
                     "filename": filename,
                     "photo_type": photo_type,
                     "caption": caption,
@@ -567,7 +780,6 @@ async def analyze_building(
             detail="Yüklenen fotoğraflar okunamadı. Lütfen geçerli görseller seçin.",
         )
 
-    # Worst-Case Aggregation + 3-choice smart survey triage engine
     critical_yes = ans_rebar_visible == "yes" or ans_building_tilted == "yes"
     support_yes = ans_door_jammed == "yes" or ans_x_cracks == "yes"
 
@@ -598,12 +810,10 @@ async def analyze_building(
         "photos": photos_payload,
         "ai_detections": all_detections,
         "survey_summary": {
-            # Legacy bool keys for backward compatibility
             "door_jammed": ans_door_jammed == "yes",
             "rebar_visible": ans_rebar_visible == "yes",
             "x_cracks": ans_x_cracks == "yes",
             "building_tilted": ans_building_tilted == "yes",
-            # v3.0 3-choice answer keys
             "door_jammed_answer": ans_door_jammed,
             "rebar_visible_answer": ans_rebar_visible,
             "x_cracks_answer": ans_x_cracks,

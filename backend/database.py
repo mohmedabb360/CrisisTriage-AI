@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-# Canonical v3.0 Roles
+# Canonical v3.x Roles
 ROLE_CITIZEN = "Vatandaş"
 ROLE_ENGINEER = "İnşaat Mühendisi"
 ROLE_AFAD = "AFAD / Saha Ekibi"
@@ -62,6 +62,23 @@ DEMO_ACCOUNTS: list[dict[str, Any]] = [
 ]
 
 
+def _get_database_url() -> str | None:
+    url = (os.environ.get("DATABASE_URL") or "").strip()
+    if url.startswith("postgres://") or url.startswith("postgresql://"):
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://") :]
+        return url
+    return None
+
+
+def _is_postgres() -> bool:
+    return _get_database_url() is not None
+
+
+def get_db_engine_name() -> str:
+    return "postgresql" if _is_postgres() else "sqlite"
+
+
 def normalize_role(role: str | None) -> str:
     raw = (role or "").strip()
     lowered = raw.lower()
@@ -90,7 +107,14 @@ def get_jwt_secret() -> str:
     )
 
 
-def _connect() -> sqlite3.Connection:
+def _connect():
+    db_url = _get_database_url()
+    if db_url:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        return psycopg.connect(db_url, row_factory=dict_row)
+
     db_path = get_db_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path))
@@ -99,7 +123,25 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
-def _ensure_column(
+def _sql(query: str) -> str:
+    return query.replace("?", "%s") if _is_postgres() else query
+
+
+def _exec(conn, query: str, params: tuple[Any, ...] | list[Any] = ()):
+    if _is_postgres():
+        cur = conn.cursor()
+        cur.execute(_sql(query), params)
+        return cur
+    return conn.execute(query, params)
+
+
+def _row_dict(row: Any) -> dict[str, Any]:
+    if row is None:
+        return {}
+    return dict(row)
+
+
+def _ensure_sqlite_column(
     conn: sqlite3.Connection,
     table: str,
     column: str,
@@ -115,110 +157,214 @@ def _ensure_column(
 
 def init_db() -> None:
     with _connect() as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                full_name TEXT NOT NULL,
-                email TEXT UNIQUE NOT NULL,
-                phone TEXT NOT NULL DEFAULT '',
-                role TEXT NOT NULL,
-                imo_sicil_no TEXT,
-                password_hash TEXT NOT NULL,
-                created_at TEXT NOT NULL
+        if _is_postgres():
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    id SERIAL PRIMARY KEY,
+                    full_name TEXT NOT NULL,
+                    email TEXT UNIQUE NOT NULL,
+                    phone TEXT NOT NULL DEFAULT '',
+                    role TEXT NOT NULL,
+                    imo_sicil_no TEXT,
+                    password_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """,
             )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS reports (
-                id TEXT PRIMARY KEY,
-                user_id INTEGER,
-                citizen_name TEXT,
-                citizen_phone TEXT,
-                triage_code TEXT NOT NULL,
-                ai_triage_code TEXT,
-                final_triage_code TEXT,
-                workflow_status TEXT NOT NULL DEFAULT 'PENDING_REVIEW',
-                recommendation TEXT NOT NULL,
-                building_label TEXT,
-                floor_count INTEGER,
-                uavt_code TEXT,
-                latitude REAL,
-                longitude REAL,
-                image_width INTEGER,
-                image_height INTEGER,
-                ai_detections_json TEXT NOT NULL,
-                photos_json TEXT NOT NULL DEFAULT '[]',
-                survey_summary_json TEXT NOT NULL,
-                engineer_id INTEGER,
-                engineer_name TEXT,
-                engineer_imo_no TEXT,
-                engineer_note TEXT,
-                engineer_signature_mock TEXT,
-                engineer_reviewed_at TEXT,
-                field_team_id INTEGER,
-                field_team_name TEXT,
-                field_note TEXT,
-                field_updated_at TEXT,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS reports (
+                    id TEXT PRIMARY KEY,
+                    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+                    citizen_name TEXT,
+                    citizen_phone TEXT,
+                    triage_code TEXT NOT NULL,
+                    ai_triage_code TEXT,
+                    final_triage_code TEXT,
+                    workflow_status TEXT NOT NULL DEFAULT 'PENDING_REVIEW',
+                    recommendation TEXT NOT NULL,
+                    building_label TEXT,
+                    floor_count INTEGER,
+                    uavt_code TEXT,
+                    latitude DOUBLE PRECISION,
+                    longitude DOUBLE PRECISION,
+                    image_width INTEGER,
+                    image_height INTEGER,
+                    ai_detections_json TEXT NOT NULL,
+                    photos_json TEXT NOT NULL DEFAULT '[]',
+                    survey_summary_json TEXT NOT NULL,
+                    engineer_id INTEGER,
+                    engineer_name TEXT,
+                    engineer_imo_no TEXT,
+                    engineer_note TEXT,
+                    engineer_signature_mock TEXT,
+                    engineer_reviewed_at TEXT,
+                    field_team_id INTEGER,
+                    field_team_name TEXT,
+                    field_note TEXT,
+                    field_updated_at TEXT,
+                    created_at TEXT NOT NULL
+                )
+                """,
             )
-            """
-        )
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS notifications (
+                    id SERIAL PRIMARY KEY,
+                    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+                    target_role TEXT,
+                    report_id TEXT,
+                    title TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    severity TEXT NOT NULL DEFAULT 'INFO',
+                    is_read INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                )
+                """,
+            )
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS device_tokens (
+                    id SERIAL PRIMARY KEY,
+                    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    token TEXT UNIQUE NOT NULL,
+                    platform TEXT NOT NULL DEFAULT 'android',
+                    updated_at TEXT NOT NULL
+                )
+                """,
+            )
+        else:
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    full_name TEXT NOT NULL,
+                    email TEXT UNIQUE NOT NULL,
+                    phone TEXT NOT NULL DEFAULT '',
+                    role TEXT NOT NULL,
+                    imo_sicil_no TEXT,
+                    password_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """,
+            )
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS reports (
+                    id TEXT PRIMARY KEY,
+                    user_id INTEGER,
+                    citizen_name TEXT,
+                    citizen_phone TEXT,
+                    triage_code TEXT NOT NULL,
+                    ai_triage_code TEXT,
+                    final_triage_code TEXT,
+                    workflow_status TEXT NOT NULL DEFAULT 'PENDING_REVIEW',
+                    recommendation TEXT NOT NULL,
+                    building_label TEXT,
+                    floor_count INTEGER,
+                    uavt_code TEXT,
+                    latitude REAL,
+                    longitude REAL,
+                    image_width INTEGER,
+                    image_height INTEGER,
+                    ai_detections_json TEXT NOT NULL,
+                    photos_json TEXT NOT NULL DEFAULT '[]',
+                    survey_summary_json TEXT NOT NULL,
+                    engineer_id INTEGER,
+                    engineer_name TEXT,
+                    engineer_imo_no TEXT,
+                    engineer_note TEXT,
+                    engineer_signature_mock TEXT,
+                    engineer_reviewed_at TEXT,
+                    field_team_id INTEGER,
+                    field_team_name TEXT,
+                    field_note TEXT,
+                    field_updated_at TEXT,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+                """,
+            )
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS notifications (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER,
+                    target_role TEXT,
+                    report_id TEXT,
+                    title TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    severity TEXT NOT NULL DEFAULT 'INFO',
+                    is_read INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+                """,
+            )
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS device_tokens (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    token TEXT UNIQUE NOT NULL,
+                    platform TEXT NOT NULL DEFAULT 'android',
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+                """,
+            )
 
-        # Safe ALTER TABLE migrations for existing v2.0 SQLite databases
-        _ensure_column(conn, "users", "imo_sicil_no", "TEXT")
+            _ensure_sqlite_column(conn, "users", "imo_sicil_no", "TEXT")
+            report_migrations = [
+                ("citizen_name", "TEXT"),
+                ("citizen_phone", "TEXT"),
+                ("ai_triage_code", "TEXT"),
+                ("final_triage_code", "TEXT"),
+                ("workflow_status", "TEXT NOT NULL DEFAULT 'PENDING_REVIEW'"),
+                ("floor_count", "INTEGER"),
+                ("uavt_code", "TEXT"),
+                ("photos_json", "TEXT NOT NULL DEFAULT '[]'"),
+                ("engineer_id", "INTEGER"),
+                ("engineer_name", "TEXT"),
+                ("engineer_imo_no", "TEXT"),
+                ("engineer_note", "TEXT"),
+                ("engineer_signature_mock", "TEXT"),
+                ("engineer_reviewed_at", "TEXT"),
+                ("field_team_id", "INTEGER"),
+                ("field_team_name", "TEXT"),
+                ("field_note", "TEXT"),
+                ("field_updated_at", "TEXT"),
+            ]
+            for col_name, col_def in report_migrations:
+                _ensure_sqlite_column(conn, "reports", col_name, col_def)
 
-        report_migrations = [
-            ("citizen_name", "TEXT"),
-            ("citizen_phone", "TEXT"),
-            ("ai_triage_code", "TEXT"),
-            ("final_triage_code", "TEXT"),
-            ("workflow_status", "TEXT NOT NULL DEFAULT 'PENDING_REVIEW'"),
-            ("floor_count", "INTEGER"),
-            ("uavt_code", "TEXT"),
-            ("photos_json", "TEXT NOT NULL DEFAULT '[]'"),
-            ("engineer_id", "INTEGER"),
-            ("engineer_name", "TEXT"),
-            ("engineer_imo_no", "TEXT"),
-            ("engineer_note", "TEXT"),
-            ("engineer_signature_mock", "TEXT"),
-            ("engineer_reviewed_at", "TEXT"),
-            ("field_team_id", "INTEGER"),
-            ("field_team_name", "TEXT"),
-            ("field_note", "TEXT"),
-            ("field_updated_at", "TEXT"),
-        ]
-        for col_name, col_def in report_migrations:
-            _ensure_column(conn, "reports", col_name, col_def)
-
-        # Backfill legacy records cleanly
-        conn.execute(
+        # Backfill legacy role names & empty columns
+        _exec(
+            conn,
             "UPDATE users SET role = ? WHERE role = 'Arama Kurtarma'",
             (ROLE_AFAD,),
         )
-        conn.execute(
-            """
-            UPDATE reports
-            SET ai_triage_code = triage_code
-            WHERE ai_triage_code IS NULL OR ai_triage_code = ''
-            """
+        _exec(
+            conn,
+            "UPDATE reports SET ai_triage_code = triage_code WHERE ai_triage_code IS NULL OR ai_triage_code = ''",
         )
-        conn.execute(
-            """
-            UPDATE reports
-            SET workflow_status = ?
-            WHERE workflow_status IS NULL OR workflow_status = ''
-            """,
+        _exec(
+            conn,
+            "UPDATE reports SET workflow_status = ? WHERE workflow_status IS NULL OR workflow_status = ''",
             (STATUS_PENDING_REVIEW,),
         )
-        conn.execute(
-            """
-            UPDATE reports
-            SET photos_json = '[]'
-            WHERE photos_json IS NULL OR photos_json = ''
-            """
+        _exec(
+            conn,
+            "UPDATE reports SET photos_json = '[]' WHERE photos_json IS NULL OR photos_json = ''",
         )
         conn.commit()
 
@@ -255,12 +401,14 @@ def seed_demo_users() -> None:
     with _connect() as conn:
         for account in DEMO_ACCOUNTS:
             normalized_email = account["email"].strip().lower()
-            existing = conn.execute(
+            existing = _exec(
+                conn,
                 "SELECT id FROM users WHERE email = ?",
                 (normalized_email,),
             ).fetchone()
             if existing is None:
-                conn.execute(
+                _exec(
+                    conn,
                     """
                     INSERT INTO users (
                         full_name, email, phone, role, imo_sicil_no,
@@ -348,15 +496,15 @@ def decode_access_token(token: str) -> dict[str, Any] | None:
         return None
 
 
-def _row_to_user_dict(row: sqlite3.Row) -> dict[str, Any]:
-    keys = row.keys()
+def _row_to_user_dict(raw_row: Any) -> dict[str, Any]:
+    row = _row_dict(raw_row)
     return {
         "id": row["id"],
         "full_name": row["full_name"],
         "email": row["email"],
         "phone": row["phone"],
         "role": normalize_role(row["role"]),
-        "imo_sicil_no": row["imo_sicil_no"] if "imo_sicil_no" in keys else None,
+        "imo_sicil_no": row.get("imo_sicil_no"),
         "created_at": row["created_at"],
     }
 
@@ -370,54 +518,57 @@ def _safe_json_loads(raw: str | None, fallback: Any) -> Any:
         return fallback
 
 
-def _row_to_report_dict(row: sqlite3.Row) -> dict[str, Any]:
-    keys = row.keys()
-    ai_code = (
-        row["ai_triage_code"]
-        if "ai_triage_code" in keys and row["ai_triage_code"]
-        else row["triage_code"]
-    )
-    final_code = row["final_triage_code"] if "final_triage_code" in keys else None
+def _row_to_report_dict(raw_row: Any) -> dict[str, Any]:
+    row = _row_dict(raw_row)
+    ai_code = row.get("ai_triage_code") or row["triage_code"]
+    final_code = row.get("final_triage_code")
     effective_code = final_code or ai_code or row["triage_code"]
-    workflow_status = (
-        row["workflow_status"]
-        if "workflow_status" in keys and row["workflow_status"]
-        else STATUS_PENDING_REVIEW
-    )
+    workflow_status = row.get("workflow_status") or STATUS_PENDING_REVIEW
     return {
         "id": row["id"],
-        "user_id": row["user_id"],
-        "citizen_name": row["citizen_name"] if "citizen_name" in keys else None,
-        "citizen_phone": row["citizen_phone"] if "citizen_phone" in keys else None,
+        "user_id": row.get("user_id"),
+        "citizen_name": row.get("citizen_name"),
+        "citizen_phone": row.get("citizen_phone"),
         "triage_code": effective_code,
         "ai_triage_code": ai_code,
         "final_triage_code": final_code,
         "workflow_status": workflow_status,
         "recommendation": row["recommendation"],
-        "building_label": row["building_label"],
-        "floor_count": row["floor_count"] if "floor_count" in keys else None,
-        "uavt_code": row["uavt_code"] if "uavt_code" in keys else None,
-        "latitude": row["latitude"],
-        "longitude": row["longitude"],
-        "image_width": row["image_width"],
-        "image_height": row["image_height"],
-        "ai_detections": _safe_json_loads(row["ai_detections_json"], []),
-        "photos": _safe_json_loads(row["photos_json"], []) if "photos_json" in keys else [],
-        "survey_summary": _safe_json_loads(row["survey_summary_json"], {}),
-        "engineer_id": row["engineer_id"] if "engineer_id" in keys else None,
-        "engineer_name": row["engineer_name"] if "engineer_name" in keys else None,
-        "engineer_imo_no": row["engineer_imo_no"] if "engineer_imo_no" in keys else None,
-        "engineer_note": row["engineer_note"] if "engineer_note" in keys else None,
-        "engineer_signature_mock": (
-            row["engineer_signature_mock"] if "engineer_signature_mock" in keys else None
-        ),
-        "engineer_reviewed_at": (
-            row["engineer_reviewed_at"] if "engineer_reviewed_at" in keys else None
-        ),
-        "field_team_id": row["field_team_id"] if "field_team_id" in keys else None,
-        "field_team_name": row["field_team_name"] if "field_team_name" in keys else None,
-        "field_note": row["field_note"] if "field_note" in keys else None,
-        "field_updated_at": row["field_updated_at"] if "field_updated_at" in keys else None,
+        "building_label": row.get("building_label"),
+        "floor_count": row.get("floor_count"),
+        "uavt_code": row.get("uavt_code"),
+        "latitude": row.get("latitude"),
+        "longitude": row.get("longitude"),
+        "image_width": row.get("image_width"),
+        "image_height": row.get("image_height"),
+        "ai_detections": _safe_json_loads(row.get("ai_detections_json"), []),
+        "photos": _safe_json_loads(row.get("photos_json"), []),
+        "survey_summary": _safe_json_loads(row.get("survey_summary_json"), {}),
+        "engineer_id": row.get("engineer_id"),
+        "engineer_name": row.get("engineer_name"),
+        "engineer_imo_no": row.get("engineer_imo_no"),
+        "engineer_note": row.get("engineer_note"),
+        "engineer_signature_mock": row.get("engineer_signature_mock"),
+        "engineer_reviewed_at": row.get("engineer_reviewed_at"),
+        "field_team_id": row.get("field_team_id"),
+        "field_team_name": row.get("field_team_name"),
+        "field_note": row.get("field_note"),
+        "field_updated_at": row.get("field_updated_at"),
+        "created_at": row["created_at"],
+    }
+
+
+def _row_to_notification_dict(raw_row: Any) -> dict[str, Any]:
+    row = _row_dict(raw_row)
+    return {
+        "id": row["id"],
+        "user_id": row.get("user_id"),
+        "target_role": row.get("target_role"),
+        "report_id": row.get("report_id"),
+        "title": row["title"],
+        "body": row["body"],
+        "severity": row.get("severity") or "INFO",
+        "is_read": bool(row.get("is_read")),
         "created_at": row["created_at"],
     }
 
@@ -438,7 +589,32 @@ def create_user(
 
     with _connect() as conn:
         try:
-            cursor = conn.execute(
+            if _is_postgres():
+                row = _exec(
+                    conn,
+                    """
+                    INSERT INTO users (
+                        full_name, email, phone, role, imo_sicil_no,
+                        password_hash, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    RETURNING *
+                    """,
+                    (
+                        full_name.strip(),
+                        normalized_email,
+                        phone.strip(),
+                        normalized_role,
+                        cleaned_imo,
+                        pwd_hash,
+                        now_iso,
+                    ),
+                ).fetchone()
+                conn.commit()
+                return _row_to_user_dict(row) if row else None
+
+            cursor = _exec(
+                conn,
                 """
                 INSERT INTO users (
                     full_name, email, phone, role, imo_sicil_no,
@@ -458,10 +634,13 @@ def create_user(
             )
             conn.commit()
             user_id = cursor.lastrowid
-        except sqlite3.IntegrityError:
+        except Exception:
+            if _is_postgres():
+                conn.rollback()
             return None
 
-        row = conn.execute(
+        row = _exec(
+            conn,
             "SELECT * FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
@@ -471,20 +650,23 @@ def create_user(
 def authenticate_user(email: str, password: str) -> dict[str, Any] | None:
     normalized_email = email.strip().lower()
     with _connect() as conn:
-        row = conn.execute(
+        row = _exec(
+            conn,
             "SELECT * FROM users WHERE email = ?",
             (normalized_email,),
         ).fetchone()
         if not row:
             return None
-        if not verify_password(password, row["password_hash"]):
+        row_d = _row_dict(row)
+        if not verify_password(password, row_d["password_hash"]):
             return None
         return _row_to_user_dict(row)
 
 
 def get_user_by_id(user_id: int) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute(
+        row = _exec(
+            conn,
             "SELECT * FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
@@ -522,22 +704,25 @@ def upsert_report(
     citizen_name = report_data.get("citizen_name") or (user.get("full_name") if user else None)
     citizen_phone = report_data.get("citizen_phone") or (user.get("phone") if user else None)
     effective_code = final_code or raw_ai_code
+    is_new = False
 
     with _connect() as conn:
-        existing = conn.execute(
+        existing_raw = _exec(
+            conn,
             "SELECT * FROM reports WHERE id = ?",
             (report_id,),
         ).fetchone()
 
-        if existing:
-            # Preserve engineer & field workflow data if the report was already reviewed
-            existing_status = existing["workflow_status"] or STATUS_PENDING_REVIEW
+        if existing_raw:
+            existing = _row_dict(existing_raw)
+            existing_status = existing.get("workflow_status") or STATUS_PENDING_REVIEW
             if existing_status != STATUS_PENDING_REVIEW:
                 workflow_status = existing_status
-                final_code = existing["final_triage_code"] or final_code
-                effective_code = final_code or existing["ai_triage_code"] or raw_ai_code
-            ai_code_to_store = existing["ai_triage_code"] or raw_ai_code
-            conn.execute(
+                final_code = existing.get("final_triage_code") or final_code
+                effective_code = final_code or existing.get("ai_triage_code") or raw_ai_code
+            ai_code_to_store = existing.get("ai_triage_code") or raw_ai_code
+            _exec(
+                conn,
                 """
                 UPDATE reports SET
                     user_id = COALESCE(?, user_id),
@@ -585,7 +770,9 @@ def upsert_report(
                 ),
             )
         else:
-            conn.execute(
+            is_new = True
+            _exec(
+                conn,
                 """
                 INSERT INTO reports (
                     id, user_id, citizen_name, citizen_phone,
@@ -641,6 +828,7 @@ def upsert_report(
         "status": "saved",
         "id": report_id,
         "workflow_status": workflow_status,
+        "is_new": is_new,
     }
 
 
@@ -657,7 +845,8 @@ def _priority_order_sql() -> str:
 
 def list_reports(user_id: int) -> list[dict[str, Any]]:
     with _connect() as conn:
-        rows = conn.execute(
+        rows = _exec(
+            conn,
             f"""
             SELECT * FROM reports
             WHERE user_id = ?
@@ -672,7 +861,8 @@ def list_reports_for_user(user: dict[str, Any]) -> list[dict[str, Any]]:
     role = normalize_role(user.get("role"))
     with _connect() as conn:
         if role == ROLE_ENGINEER:
-            rows = conn.execute(
+            rows = _exec(
+                conn,
                 f"""
                 SELECT * FROM reports
                 ORDER BY
@@ -683,11 +873,12 @@ def list_reports_for_user(user: dict[str, Any]) -> list[dict[str, Any]]:
                         ELSE 3
                     END ASC,
                     {_priority_order_sql()}
-                """
+                """,
             ).fetchall()
         elif role == ROLE_AFAD:
             placeholders = ",".join("?" for _ in AFAD_VISIBLE_STATUSES)
-            rows = conn.execute(
+            rows = _exec(
+                conn,
                 f"""
                 SELECT * FROM reports
                 WHERE workflow_status IN ({placeholders})
@@ -696,7 +887,8 @@ def list_reports_for_user(user: dict[str, Any]) -> list[dict[str, Any]]:
                 AFAD_VISIBLE_STATUSES,
             ).fetchall()
         else:
-            rows = conn.execute(
+            rows = _exec(
+                conn,
                 """
                 SELECT * FROM reports
                 WHERE user_id = ?
@@ -709,7 +901,8 @@ def list_reports_for_user(user: dict[str, Any]) -> list[dict[str, Any]]:
 
 def get_report_by_id(report_id: str) -> dict[str, Any] | None:
     with _connect() as conn:
-        row = conn.execute(
+        row = _exec(
+            conn,
             "SELECT * FROM reports WHERE id = ?",
             (report_id,),
         ).fetchone()
@@ -734,16 +927,18 @@ def apply_engineer_review(
     )
 
     with _connect() as conn:
-        existing = conn.execute(
+        existing_raw = _exec(
+            conn,
             "SELECT * FROM reports WHERE id = ?",
             (report_id,),
         ).fetchone()
-        if existing is None:
+        if existing_raw is None:
             return None
+        existing = _row_dict(existing_raw)
 
-        # Preserve ai_triage_code permanently for AI vs Engineer accuracy comparison
-        ai_code = existing["ai_triage_code"] or existing["triage_code"]
-        conn.execute(
+        ai_code = existing.get("ai_triage_code") or existing["triage_code"]
+        _exec(
+            conn,
             """
             UPDATE reports SET
                 ai_triage_code = ?,
@@ -773,7 +968,8 @@ def apply_engineer_review(
             ),
         )
         conn.commit()
-        updated = conn.execute(
+        updated = _exec(
+            conn,
             "SELECT * FROM reports WHERE id = ?",
             (report_id,),
         ).fetchone()
@@ -794,14 +990,16 @@ def apply_field_status(
 
     now_iso = datetime.now(timezone.utc).isoformat()
     with _connect() as conn:
-        existing = conn.execute(
+        existing_raw = _exec(
+            conn,
             "SELECT * FROM reports WHERE id = ?",
             (report_id,),
         ).fetchone()
-        if existing is None:
+        if existing_raw is None:
             return None
+        existing = _row_dict(existing_raw)
 
-        current_status = existing["workflow_status"] or STATUS_PENDING_REVIEW
+        current_status = existing.get("workflow_status") or STATUS_PENDING_REVIEW
         if current_status == STATUS_PENDING_REVIEW:
             raise ValueError(
                 "Mühendis onayı olmayan raporlar için saha durumu güncellenemez."
@@ -810,9 +1008,10 @@ def apply_field_status(
         note_to_save = (
             field_note.strip()
             if field_note is not None
-            else (existing["field_note"] or "")
+            else (existing.get("field_note") or "")
         )
-        conn.execute(
+        _exec(
+            conn,
             """
             UPDATE reports SET
                 workflow_status = ?,
@@ -832,7 +1031,8 @@ def apply_field_status(
             ),
         )
         conn.commit()
-        updated = conn.execute(
+        updated = _exec(
+            conn,
             "SELECT * FROM reports WHERE id = ?",
             (report_id,),
         ).fetchone()
@@ -847,14 +1047,172 @@ def delete_report(
     role = normalize_role(user_role) if user_role else ROLE_CITIZEN
     with _connect() as conn:
         if role == ROLE_ENGINEER:
-            cursor = conn.execute(
+            cursor = _exec(
+                conn,
                 "DELETE FROM reports WHERE id = ?",
                 (report_id,),
             )
         else:
-            cursor = conn.execute(
+            cursor = _exec(
+                conn,
                 "DELETE FROM reports WHERE id = ? AND user_id = ?",
                 (report_id, user_id),
             )
         conn.commit()
         return cursor.rowcount > 0
+
+
+# ---------------------------------------------------------------------------
+# Notifications & Device FCM Tokens (v3.1)
+# ---------------------------------------------------------------------------
+
+def create_notification(
+    title: str,
+    body: str,
+    severity: str = "INFO",
+    user_id: int | None = None,
+    target_role: str | None = None,
+    report_id: str | None = None,
+) -> dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    norm_role = normalize_role(target_role) if target_role else None
+    sev = (severity or "INFO").strip().upper()
+
+    with _connect() as conn:
+        if _is_postgres():
+            row = _exec(
+                conn,
+                """
+                INSERT INTO notifications (
+                    user_id, target_role, report_id, title, body,
+                    severity, is_read, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+                RETURNING *
+                """,
+                (user_id, norm_role, report_id, title, body, sev, now_iso),
+            ).fetchone()
+            conn.commit()
+            return _row_to_notification_dict(row)
+
+        cursor = _exec(
+            conn,
+            """
+            INSERT INTO notifications (
+                user_id, target_role, report_id, title, body,
+                severity, is_read, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+            """,
+            (user_id, norm_role, report_id, title, body, sev, now_iso),
+        )
+        conn.commit()
+        row = _exec(
+            conn,
+            "SELECT * FROM notifications WHERE id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+        return _row_to_notification_dict(row)
+
+
+def list_notifications_for_user(
+    user: dict[str, Any],
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    role = normalize_role(user.get("role"))
+    with _connect() as conn:
+        rows = _exec(
+            conn,
+            """
+            SELECT * FROM notifications
+            WHERE user_id = ? OR target_role = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+            (user["id"], role, limit),
+        ).fetchall()
+    return [_row_to_notification_dict(r) for r in rows]
+
+
+def mark_notification_read(notif_id: int, user: dict[str, Any]) -> bool:
+    role = normalize_role(user.get("role"))
+    with _connect() as conn:
+        cursor = _exec(
+            conn,
+            """
+            UPDATE notifications SET is_read = 1
+            WHERE id = ? AND (user_id = ? OR target_role = ?)
+            """,
+            (notif_id, user["id"], role),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def mark_all_notifications_read(user: dict[str, Any]) -> int:
+    role = normalize_role(user.get("role"))
+    with _connect() as conn:
+        cursor = _exec(
+            conn,
+            """
+            UPDATE notifications SET is_read = 1
+            WHERE is_read = 0 AND (user_id = ? OR target_role = ?)
+            """,
+            (user["id"], role),
+        )
+        conn.commit()
+        return cursor.rowcount
+
+
+def save_device_token(
+    user_id: int,
+    token: str,
+    platform: str = "android",
+) -> None:
+    cleaned = token.strip()
+    if not cleaned:
+        return
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        _exec(
+            conn,
+            """
+            INSERT INTO device_tokens (user_id, token, platform, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(token) DO UPDATE SET
+                user_id = excluded.user_id,
+                platform = excluded.platform,
+                updated_at = excluded.updated_at
+            """,
+            (user_id, cleaned, platform.strip() or "android", now_iso),
+        )
+        conn.commit()
+
+
+def get_device_tokens(
+    user_id: int | None = None,
+    role: str | None = None,
+) -> list[str]:
+    tokens: list[str] = []
+    with _connect() as conn:
+        if user_id is not None:
+            rows = _exec(
+                conn,
+                "SELECT token FROM device_tokens WHERE user_id = ?",
+                (user_id,),
+            ).fetchall()
+            tokens.extend(_row_dict(r)["token"] for r in rows)
+        if role is not None:
+            norm_role = normalize_role(role)
+            rows = _exec(
+                conn,
+                """
+                SELECT dt.token
+                FROM device_tokens dt
+                JOIN users u ON u.id = dt.user_id
+                WHERE u.role = ?
+                """,
+                (norm_role,),
+            ).fetchall()
+            tokens.extend(_row_dict(r)["token"] for r in rows)
+    return list(dict.fromkeys(tokens))

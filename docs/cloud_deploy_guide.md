@@ -65,3 +65,30 @@
 | `Vatandaş` | `vatandas@crisistriage.tr` | `Demo1234!` | مواطن |
 | `İnşaat Mühendisi` | `muhendis@crisistriage.tr` | `Demo1234!` | `İMO-48219` |
 | `AFAD / Saha Ekibi` | `afad@crisistriage.tr` | `Demo1234!` | فريق الفحص الميداني |
+
+---
+
+## ترقية السحابة إلى **v3.1.0** (تخزين دائم Supabase + إشعارات Firebase FCM)
+
+لضمان **عدم مسح أي بيانات أو صور** عند إعادة تشغيل Hugging Face Space، أضف هذه المتغيرات داخل **Settings → Variables and secrets → New secret** في Space (`Alsulibi/crisistriage-ai-api`):
+
+1. **قاعدة بيانات PostgreSQL دائمة (Supabase مجاني):**
+   - `DATABASE_URL`: رابط اتصال Postgres (Session/Transaction Pooler من Supabase → Connect).
+   - *(عند غياب هذا المتغير يعود السيرفر تلقائياً إلى `SQLite` للتطوير المحلي).*
+2. **تخزين صور دائم (Supabase Storage):**
+   - أنشئ Bucket عام باسم `report-photos` في Supabase Storage.
+   - `SUPABASE_URL`: رابط مشروعك (`https://xxxx.supabase.co`).
+   - `SUPABASE_SERVICE_KEY`: مفتاح `service_role` السري.
+3. **أمان JWT:**
+   - `CRISIS_JWT_SECRET`: أي نص سري طويل وعشوائي.
+4. **إشعارات Firebase Push (اختياري — للتطبيق المغلق بالكامل):**
+   - `FIREBASE_SERVICE_ACCOUNT_JSON`: محتوى ملف JSON الخاص بـ Firebase Service Account.
+   - وفي تطبيق Flutter ضع ملف `google-services.json` داخل `mobile-app/android/app/` وأعد بناء APK (Gradle يفعّل `google-services` تلقائياً عند وجوده!).
+
+ثم أعد رفع الملفات الأربعة المحدّثة في تبويب **`Files`**:
+- `hf-space/app.py`
+- `hf-space/requirements.txt`
+- `backend/main.py`
+- `backend/database.py`
+
+للتحقق بعد التشغيل: افتح `https://alsulibi-crisistriage-ai-api.hf.space/health` وتأكد من ظهور `"version": "3.1"` و`"db_engine": "postgresql"` و`"storage_mode": "supabase"`.
